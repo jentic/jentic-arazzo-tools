@@ -231,7 +231,9 @@ Every color in the viewer is defined in [`src/styles/palette.ts`](src/styles/pal
 }
 ```
 
-The mermaid diagrams and diagram arrows take their colors from the `palette` object directly rather than from CSS variables, so overriding CSS tokens does not recolor them. To change those, edit `palette.ts` and rebuild.
+The mermaid diagrams take their colors from the `palette` object directly rather than from CSS variables, so overriding CSS tokens does not recolor them. To change those, edit `palette.ts` and rebuild.
+
+Fonts can be changed as well. See [THEMING.md](THEMING.md) for an in-depth guide to theming `@jentic/arazzo-ui`.
 
 ## Limitations
 
