@@ -27,6 +27,7 @@ export interface DocumentRegistryOptions {
  */
 class DocumentRegistry {
   readonly #documents: Map<string, APIDocument> = new Map();
+  readonly #inFlight: Map<string, Promise<APIDocument>> = new Map();
   readonly #providers: DocumentRegistryProvider[];
 
   constructor(options: DocumentRegistryOptions = {}) {
@@ -58,11 +59,25 @@ class DocumentRegistry {
     const cachedDocument = this.#get(canonicalURI);
     if (cachedDocument) return cachedDocument;
 
+    const acquisition = this.#inFlight.get(canonicalURI) ?? this.#load(canonicalURI);
+    this.#inFlight.set(canonicalURI, acquisition);
+    try {
+      const document = await acquisition;
+      if (this.#inFlight.get(canonicalURI) === acquisition) {
+        this.#set(canonicalURI, document);
+      }
+      return document;
+    } finally {
+      if (this.#inFlight.get(canonicalURI) === acquisition) {
+        this.#inFlight.delete(canonicalURI);
+      }
+    }
+  }
+
+  async #load(canonicalURI: string): Promise<APIDocument> {
     for (const provider of this.#providers) {
       if (await provider.canProvide(canonicalURI)) {
-        const document = await provider.provide(canonicalURI);
-        this.#set(canonicalURI, document);
-        return document;
+        return provider.provide(canonicalURI);
       }
     }
 
@@ -101,6 +116,7 @@ class DocumentRegistry {
 
   clear(): void {
     this.#documents.clear();
+    this.#inFlight.clear();
   }
 
   /**
