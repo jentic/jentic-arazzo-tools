@@ -202,6 +202,38 @@ describe('StepExecutor', function () {
   });
 
   context('outcome', function () {
+    specify(
+      'should resolve request path and query outputs for a subsequent step',
+      async function () {
+        const withRequest: CannedResponse = {
+          ...okResponse,
+          request: {
+            url: 'https://petstore3.swagger.io/api/v3/pet/42?status=available',
+            path: { petId: '42' },
+            query: { status: 'available' },
+          },
+        };
+        const { executor, clients } = makeExecutor(withRequest);
+        const runState = state();
+        const first = refractStep({
+          stepId: 'first',
+          operationId: 'getPetById',
+          outputs: { petId: '$request.path.petId', status: '$request.query.status' },
+        }) as StepElement;
+        const firstResult = await executor.execute(first, runState);
+        assert.deepEqual(firstResult.outputs, { petId: '42', status: 'available' });
+        runState.setStepOutputs('first', firstResult.outputs);
+
+        const second = refractStep({
+          stepId: 'second',
+          operationId: 'findPetsByStatus',
+          parameters: [{ name: 'status', in: 'query', value: '$steps.first.outputs.status' }],
+        }) as StepElement;
+        await executor.execute(second, runState);
+        assert.deepEqual(clients[1].calls[0].parameters, { status: 'available' });
+      },
+    );
+
     specify('should forward the resolved request body and content type', async function () {
       const step = refractStep({
         stepId: 'order',

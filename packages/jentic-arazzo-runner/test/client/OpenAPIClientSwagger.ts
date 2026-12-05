@@ -143,6 +143,32 @@ describe('OpenAPIClientSwagger', function () {
 
       assert.include(getCapturedUrl()!, 'https://petstore3.swagger.io/api/v3/pet/findByStatus');
     });
+
+    specify(
+      'should discover query parameters through either operation reference',
+      async function () {
+        const operation = extractAs30(extractor, openapiDoc, 'findPetsByStatus');
+        const assembled = assembler.assemble(
+          await normalizer.normalize(operation, openapiDoc),
+          openapiDoc,
+        );
+
+        for (const target of [
+          { operationId: 'findPetsByStatus' },
+          { operationPath: '/paths/~1pet~1findByStatus/get' },
+        ]) {
+          const response = await new OpenAPIClientSwagger(assembled).execute({
+            ...target,
+            parameters: { status: 'available' },
+            contextUrl: 'https://petstore3.swagger.io',
+            userFetch: createMockFetch().mockFetch,
+          });
+
+          assert.strictEqual(response.status, 200);
+          assert.strictEqual(response.request?.query?.status, 'available');
+        }
+      },
+    );
   });
 
   context('non-2xx and transport failures', function () {
@@ -205,6 +231,138 @@ describe('OpenAPIClientSwagger', function () {
   });
 
   context('captured request', function () {
+    specify('should preserve repeated query values as an array', async function () {
+      const operation = extractAs30(extractor, openapiDoc, 'findPetsByStatus');
+      const assembled = assembler.assemble(
+        await normalizer.normalize(operation, openapiDoc),
+        openapiDoc,
+      );
+      const response = await new OpenAPIClientSwagger(assembled).execute({
+        operationId: 'findPetsByStatus',
+        parameters: { status: 'available' },
+        contextUrl: 'https://petstore3.swagger.io',
+        requestInterceptor: (request) => ({
+          ...(request as Record<string, unknown>),
+          url: 'https://petstore3.swagger.io/api/v3/pet/findByStatus?status=available&status=pending',
+        }),
+        userFetch: createMockFetch().mockFetch,
+      });
+
+      assert.deepEqual(response.request?.query?.status, ['available', 'pending']);
+    });
+
+    specify(
+      'should extract an encoded value inside a path segment after a server prefix',
+      async function () {
+        const document = {
+          toJSON: () => ({
+            openapi: '3.0.3',
+            info: { title: 'Files', version: '1.0.0' },
+            servers: [{ url: 'https://example.com/api/v1' }],
+            paths: {
+              '/files/{name}.json': {
+                get: {
+                  operationId: 'getFile',
+                  parameters: [
+                    { name: 'name', in: 'path', required: true, schema: { type: 'string' } },
+                  ],
+                  responses: { 200: { description: 'OK' } },
+                },
+              },
+            },
+          }),
+        } as unknown as OpenAPIDocument;
+        const response = await new OpenAPIClientSwagger(document).execute({
+          operationId: 'getFile',
+          parameters: { name: 'my file' },
+          userFetch: createMockFetch().mockFetch,
+        });
+
+        assert.strictEqual(response.request?.path?.name, 'my file');
+        assert.include(response.request!.url!, '/api/v1/files/my%20file.json');
+      },
+    );
+
+    specify('should still send when path decoding fails during capture', async function () {
+      const operation = extractAs30(extractor, openapiDoc, 'findPetsByStatus');
+      const assembled = assembler.assemble(
+        await normalizer.normalize(operation, openapiDoc),
+        openapiDoc,
+      );
+      const { mockFetch, getCapturedUrl } = createMockFetch();
+      const response = await new OpenAPIClientSwagger(assembled).execute({
+        operationId: 'findPetsByStatus',
+        parameters: { status: 'available' },
+        contextUrl: 'https://petstore3.swagger.io',
+        requestInterceptor: (request) => ({
+          ...(request as Record<string, unknown>),
+          url: 'https://petstore3.swagger.io/api/v3/pet/%ZZ?status=pending',
+        }),
+        userFetch: mockFetch,
+      });
+
+      assert.strictEqual(response.status, 200);
+      assert.include(getCapturedUrl()!, '%ZZ');
+      assert.strictEqual(response.request?.url, getCapturedUrl());
+      assert.strictEqual(response.request?.query?.status, 'pending');
+    });
+
+    specify('should not reject an invalid URL during metadata capture', async function () {
+      const operation = extractAs30(extractor, openapiDoc, 'getPetById');
+      const assembled = assembler.assemble(
+        await normalizer.normalize(operation, openapiDoc),
+        openapiDoc,
+      );
+      const { mockFetch, getCapturedUrl } = createMockFetch();
+      const response = await new OpenAPIClientSwagger(assembled).execute({
+        operationId: 'getPetById',
+        parameters: { petId: 42 },
+        contextUrl: 'https://petstore3.swagger.io',
+        requestInterceptor: (request) => ({
+          ...(request as Record<string, unknown>),
+          url: 'http://[invalid',
+        }),
+        userFetch: mockFetch,
+      });
+
+      assert.strictEqual(response.status, 200);
+      assert.strictEqual(getCapturedUrl(), 'http://[invalid');
+      assert.strictEqual(response.request?.url, 'http://[invalid');
+    });
+
+    specify('should expose effective path and query parameters', async function () {
+      const pathOperation = extractAs30(extractor, openapiDoc, 'getPetById');
+      const pathDoc = assembler.assemble(
+        await normalizer.normalize(pathOperation, openapiDoc),
+        openapiDoc,
+      );
+      const pathResponse = await new OpenAPIClientSwagger(pathDoc).execute({
+        operationId: 'getPetById',
+        parameters: { petId: 42 },
+        contextUrl: 'https://petstore3.swagger.io',
+        userFetch: createMockFetch().mockFetch,
+      });
+      assert.strictEqual(pathResponse.request?.path?.petId, '42');
+
+      const queryOperation = extractAs30(extractor, openapiDoc, 'findPetsByStatus');
+      const queryDoc = assembler.assemble(
+        await normalizer.normalize(queryOperation, openapiDoc),
+        openapiDoc,
+      );
+      const queryResponse = await new OpenAPIClientSwagger(queryDoc).execute({
+        operationId: 'findPetsByStatus',
+        parameters: { status: 'available' },
+        contextUrl: 'https://petstore3.swagger.io',
+        requestInterceptor: (request) => ({
+          ...(request as Record<string, unknown>),
+          url: 'https://petstore3.swagger.io/api/v3/pet/findByStatus?status=pending&extra=ignored',
+        }),
+        userFetch: createMockFetch().mockFetch,
+      });
+      assert.strictEqual(queryResponse.request?.query?.status, 'pending');
+      assert.isUndefined(queryResponse.request?.query?.extra);
+    });
+
     specify('should expose the sent request on the response', async function () {
       const operation = extractAs30(extractor, openapiDoc, 'getPetById');
       const normalized = await normalizer.normalize(operation, openapiDoc);

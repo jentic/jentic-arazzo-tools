@@ -343,7 +343,7 @@ class StepExecutor {
 
   /**
    * The request context (`$url`, `$method`, `$request.header.*`,
-   * `$request.body`) from the request the client actually sent, or `undefined`
+   * `$request.path.*`, `$request.query.*`, `$request.body`) from the request the client actually sent, or `undefined`
    * when the client did not report one.
    */
   #requestContext(response: OpenAPIOperationResponse): RuntimeExpressionRequestContext | undefined {
@@ -353,6 +353,8 @@ class StepExecutor {
       url: request.url,
       method: request.method,
       header: request.headers,
+      path: request.path,
+      query: request.query,
       body: request.body,
     };
   }
