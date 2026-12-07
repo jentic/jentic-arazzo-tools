@@ -44,14 +44,18 @@ export const SequentialEdge: React.FC<EdgeProps<SequentialEdgeData>> = ({
     const lanes = nodes.filter(
       (node) => node.position.y + (node.height ?? 0) > exitY && node.position.y < entryY,
     );
-    const leftX = Math.min(...lanes.map((node) => node.position.x)) - 20;
-    const rightX = Math.max(...lanes.map((node) => node.position.x + width(node))) + 20;
-    const routeX =
-      Math.abs(leftX - sourceX) + Math.abs(leftX - targetX) <=
-      Math.abs(rightX - sourceX) + Math.abs(rightX - targetX)
-        ? leftX
-        : rightX;
-    edgePath = `M ${sourceX} ${sourceY} V ${exitY} H ${routeX} V ${entryY} H ${targetX} V ${targetY}`;
+    let route = `M ${sourceX} ${sourceY} V ${exitY} H ${targetX} V ${targetY}`;
+    if (lanes.length) {
+      const leftX = Math.min(...lanes.map((node) => node.position.x)) - 20;
+      const rightX = Math.max(...lanes.map((node) => node.position.x + width(node))) + 20;
+      const routeX =
+        Math.abs(leftX - sourceX) + Math.abs(leftX - targetX) <=
+        Math.abs(rightX - sourceX) + Math.abs(rightX - targetX)
+          ? leftX
+          : rightX;
+      route = `M ${sourceX} ${sourceY} V ${exitY} H ${routeX} V ${entryY} H ${targetX} V ${targetY}`;
+    }
+    edgePath = route;
   } else {
     [edgePath] = getSmoothStepPath({
       sourceX,
