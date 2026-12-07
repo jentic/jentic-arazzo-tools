@@ -38,6 +38,8 @@ export function applySequentialLayout(
         ? edge.data.sources.map((s) => s.nodeId)
         : [edge.source];
     for (const source of sources) {
+      // self-loops are not branches (matches workflowRows)
+      if (source === edge.target) continue;
       if (!successTargets.has(source)) successTargets.set(source, new Set());
       successTargets.get(source)!.add(edge.target);
     }
