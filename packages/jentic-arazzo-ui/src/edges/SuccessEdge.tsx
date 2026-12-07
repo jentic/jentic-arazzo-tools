@@ -75,10 +75,10 @@ export const SuccessEdge: React.FC<EdgeProps<SuccessEdgeData & { labelTrack?: nu
     const gutterY = targetY - 15 - 24 * (data?.labelTrack ?? Math.max(0, track));
     // separate labels vertically and approach the shared handle from distinct points.
     const approachX = targetX + 80 * ((track + 1) / (incoming.length + 1) - 0.5);
+    // the target is included: backward approaches pass beside it, while forward approaches stop above its top edge.
     const blockingCards = nodes.filter(
       (node) =>
         node.id !== source &&
-        node.id !== target &&
         node.position.y < Math.max(sourceY, gutterY) &&
         node.position.y + (node.height ?? 0) > Math.min(sourceY, gutterY) &&
         node.position.x < gutterX + 4 &&
