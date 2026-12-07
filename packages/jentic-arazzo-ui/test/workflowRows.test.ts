@@ -129,3 +129,38 @@ describe('loop-back from the entry', function () {
     expect(p.fork.rank).to.be.lessThan(p.A.rank);
   });
 });
+
+describe('loop-back by ancestry', function () {
+  it('keeps a join reached by a skip and a branch below the branch', function () {
+    const p = layout(
+      ['start', 'fork', 'A', 'B', 'join'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A', 'sequential'],
+        ['A', 'B', 'sequential'],
+        ['fork', 'join'],
+        ['B', 'join'],
+        ['join', 'B'],
+      ],
+    );
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+
+  it('keeps a join below unequal branches when it returns into the longer one', function () {
+    const p = layout(
+      ['start', 'fork', 'A1', 'A2', 'A3', 'B', 'join'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A1', 'sequential'],
+        ['A1', 'A2', 'sequential'],
+        ['A2', 'A3', 'sequential'],
+        ['fork', 'B'],
+        ['B', 'join'],
+        ['A3', 'join'],
+        ['join', 'A2'],
+      ],
+    );
+    expect(p.join.rank).to.be.greaterThan(p.A3.rank);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+});

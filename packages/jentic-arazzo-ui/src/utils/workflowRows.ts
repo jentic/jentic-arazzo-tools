@@ -46,7 +46,7 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
       new Set([...targets, ...[...failure[source]].filter((target) => !primary.has(target))]),
   );
   // sequential edges always progress forward, so they seed the graph. other edges are added in
-  // traversal order and any that would close a cycle is the loop-back, whatever the DFS order.
+  // depth-first order and any that would close a cycle is the loop-back, whatever the DFS order.
   const paths = sequential.map((targets) => new Set(targets));
   const reaches = (from: number, to: number) => {
     const visited = new Set<number>([from]);
@@ -63,26 +63,41 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
     }
     return false;
   };
-  // visit sources in traversal order from the entry so a return edge is considered after the
-  // forward edges leading to it, whatever the declaration order.
+  // classify loop-backs by ancestry in a depth-first walk from the entry. a back edge that is not
+  // sequential is dropped. a sequential back edge closes its cycle through a goto on the path, so
+  // that goto is dropped instead.
   const visitOrder: number[] = [];
-  const queued = new Set<number>();
-  for (let root = 0; root < nodes.length; root++) {
-    if (queued.has(root)) continue;
-    queued.add(root);
-    const queue = [root];
-    for (let head = 0; head < queue.length; head++) {
-      visitOrder.push(queue[head]);
-      for (const next of [...sequential[queue[head]], ...candidates[queue[head]]]) {
-        if (!queued.has(next)) {
-          queued.add(next);
-          queue.push(next);
+  const dropped = new Set<string>();
+  const state = nodes.map(() => 0);
+  const stack: number[] = [];
+  const key = (from: number, to: number) => `${from}:${to}`;
+  const visit = (from: number) => {
+    state[from] = 1;
+    stack.push(from);
+    visitOrder.push(from);
+    for (const to of [...sequential[from], ...candidates[from]]) {
+      if (state[to] === 0) {
+        visit(to);
+      } else if (state[to] === 1) {
+        if (!sequential[from].has(to)) {
+          dropped.add(key(from, to));
+          continue;
+        }
+        for (let i = stack.length - 1; i > stack.indexOf(to); i--) {
+          if (!sequential[stack[i - 1]].has(stack[i])) {
+            dropped.add(key(stack[i - 1], stack[i]));
+            break;
+          }
         }
       }
     }
-  }
+    stack.pop();
+    state[from] = 2;
+  };
+  for (let root = 0; root < nodes.length; root++) if (state[root] === 0) visit(root);
   for (const source of visitOrder) {
     for (const target of candidates[source]) {
+      if (dropped.has(key(source, target))) continue;
       if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
     }
   }
