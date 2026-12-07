@@ -111,3 +111,21 @@ describe('loop-back selection', function () {
     expect(p.D.rank).to.be.greaterThan(p.C.rank);
   });
 });
+
+describe('loop-back from the entry', function () {
+  it('keeps the join below its branches when it is declared before them', function () {
+    const p = layout(
+      ['fork', 'join', 'A', 'B'],
+      [
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['join', 'fork'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+    expect(p.join.rank).to.be.greaterThan(p.A.rank);
+    expect(p.fork.rank).to.be.lessThan(p.A.rank);
+  });
+});

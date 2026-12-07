@@ -46,7 +46,7 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
       new Set([...targets, ...[...failure[source]].filter((target) => !primary.has(target))]),
   );
   // sequential edges always progress forward, so they seed the graph. other edges are added in
-  // document order and any that would close a cycle is the loop-back, whatever the DFS order.
+  // traversal order and any that would close a cycle is the loop-back, whatever the DFS order.
   const paths = sequential.map((targets) => new Set(targets));
   const reaches = (from: number, to: number) => {
     const visited = new Set<number>([from]);
@@ -63,11 +63,29 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
     }
     return false;
   };
-  candidates.forEach((targets, source) => {
-    for (const target of targets) {
+  // visit sources in traversal order from the entry so a return edge is considered after the
+  // forward edges leading to it, whatever the declaration order.
+  const visitOrder: number[] = [];
+  const queued = new Set<number>();
+  for (let root = 0; root < nodes.length; root++) {
+    if (queued.has(root)) continue;
+    queued.add(root);
+    const queue = [root];
+    for (let head = 0; head < queue.length; head++) {
+      visitOrder.push(queue[head]);
+      for (const next of [...sequential[queue[head]], ...candidates[queue[head]]]) {
+        if (!queued.has(next)) {
+          queued.add(next);
+          queue.push(next);
+        }
+      }
+    }
+  }
+  for (const source of visitOrder) {
+    for (const target of candidates[source]) {
       if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
     }
-  });
+  }
   for (let root = 0; root < nodes.length; root++) {
     if (seen.has(root)) continue;
     const stack = [{ source: root, targets: paths[root].values() }];
