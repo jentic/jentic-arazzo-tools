@@ -11,6 +11,7 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
   const indexes = new Map(nodes.map((node, index) => [node.id, index]));
   const success = nodes.map(() => new Set<number>());
   const failure = nodes.map(() => new Set<number>());
+  const sequential = nodes.map(() => new Set<number>());
   for (const edge of edges) {
     const target = indexes.get(edge.target);
     if (target === undefined) continue;
@@ -21,7 +22,9 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
       edge.data && 'sources' in edge.data ? edge.data.sources.map((s) => s.nodeId) : [edge.source];
     for (const id of sources) {
       const source = indexes.get(id);
-      if (source !== undefined && source !== target) paths[source].add(target);
+      if (source === undefined || source === target) continue;
+      paths[source].add(target);
+      if (edge.type === 'sequential') sequential[source].add(target);
     }
   }
 
@@ -38,10 +41,33 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
   const seen = new Set<number>();
   const active = new Set<number>();
   const order: number[] = [];
-  const paths = success.map(
+  const candidates = success.map(
     (targets, source) =>
       new Set([...targets, ...[...failure[source]].filter((target) => !primary.has(target))]),
   );
+  // sequential edges always progress forward, so they seed the graph. other edges are added in
+  // document order and any that would close a cycle is the loop-back, whatever the DFS order.
+  const paths = sequential.map((targets) => new Set(targets));
+  const reaches = (from: number, to: number) => {
+    const visited = new Set<number>([from]);
+    const pending = [from];
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (current === to) return true;
+      for (const next of paths[current]) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          pending.push(next);
+        }
+      }
+    }
+    return false;
+  };
+  candidates.forEach((targets, source) => {
+    for (const target of targets) {
+      if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
+    }
+  });
   for (let root = 0; root < nodes.length; root++) {
     if (seen.has(root)) continue;
     const stack = [{ source: root, targets: paths[root].values() }];
