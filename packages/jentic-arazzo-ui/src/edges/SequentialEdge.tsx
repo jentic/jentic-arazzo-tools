@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EdgeProps, getSmoothStepPath } from 'reactflow';
+import { useArazzoViewer } from '../context/ArazzoViewerContext';
 import { SequentialEdgeData } from '../types/index';
 
 export const SequentialEdge: React.FC<EdgeProps<SequentialEdgeData>> = ({
@@ -13,19 +14,55 @@ export const SequentialEdge: React.FC<EdgeProps<SequentialEdgeData>> = ({
   style = {},
   markerEnd,
   selected,
+  source,
+  target,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const { nodes } = useArazzoViewer();
 
-  // Use SmoothStep for orthogonal (right-angle) edges that route around nodes
-  const [edgePath] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-    borderRadius: 8,
-  });
+  // cards between the source and target rows that a direct connector would cross
+  const left = Math.min(sourceX, targetX) - 4;
+  const right = Math.max(sourceX, targetX) + 4;
+  const width = (node: (typeof nodes)[number]) => node.width ?? 420;
+  const between = nodes.filter(
+    (node) =>
+      node.id !== source &&
+      node.id !== target &&
+      node.position.y < targetY &&
+      node.position.y + (node.height ?? 0) > sourceY &&
+      node.position.x < right &&
+      node.position.x + width(node) > left,
+  );
+
+  let edgePath: string;
+  const sourceNode = nodes.find((node) => node.id === source);
+  if (between.length && sourceNode && targetY > sourceY) {
+    // leave below the source row, travel beside the intervening cards, then enter above the target.
+    const row = nodes.filter((node) => node.position.y === sourceNode.position.y);
+    const exitY = Math.max(...row.map((node) => node.position.y + (node.height ?? 0))) + 8;
+    const entryY = targetY - 12;
+    const lanes = nodes.filter(
+      (node) => node.position.y + (node.height ?? 0) > exitY && node.position.y < entryY,
+    );
+    const leftX = Math.min(...lanes.map((node) => node.position.x)) - 20;
+    const rightX = Math.max(...lanes.map((node) => node.position.x + width(node))) + 20;
+    const routeX =
+      Math.abs(leftX - sourceX) + Math.abs(leftX - targetX) <=
+      Math.abs(rightX - sourceX) + Math.abs(rightX - targetX)
+        ? leftX
+        : rightX;
+    edgePath = `M ${sourceX} ${sourceY} V ${exitY} H ${routeX} V ${entryY} H ${targetX} V ${targetY}`;
+  } else {
+    [edgePath] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      sourcePosition,
+      targetX,
+      targetY,
+      targetPosition,
+      borderRadius: 8,
+    });
+  }
 
   // Edge color based on state
   const baseColor = 'var(--arazzo-fg-lighter)';
