@@ -1480,24 +1480,24 @@ export const DocsView: React.FC<DocsViewProps> = ({ validation }) => {
 
           .arazzo-docs-view li.validation-item-linkable:hover .validation-message {
             text-decoration: underline;
-            text-decoration-color: #d1d5db;
+            text-decoration-color: var(--arazzo-border);
             text-underline-offset: 2px;
           }
 
           /* location of a diagnostic picked in the Validation section */
           [data-highlight-severity] {
-            --doc-highlight-bg: #dbeafe;
-            --doc-highlight-ring: #60a5fa;
+            --doc-highlight-bg: var(--arazzo-highlight-info-bg);
+            --doc-highlight-ring: var(--arazzo-highlight-info-ring);
           }
 
           [data-highlight-severity="error"] {
-            --doc-highlight-bg: #fee2e2;
-            --doc-highlight-ring: #f87171;
+            --doc-highlight-bg: var(--arazzo-highlight-error-bg);
+            --doc-highlight-ring: var(--arazzo-highlight-error-ring);
           }
 
           [data-highlight-severity="warning"] {
-            --doc-highlight-bg: #fef3c7;
-            --doc-highlight-ring: #f59e0b;
+            --doc-highlight-bg: var(--arazzo-highlight-warning-bg);
+            --doc-highlight-ring: var(--arazzo-highlight-warning-ring);
           }
 
           .doc-path-highlight {
