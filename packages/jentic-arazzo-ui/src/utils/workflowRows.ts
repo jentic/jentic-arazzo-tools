@@ -63,41 +63,43 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
     }
     return false;
   };
-  // classify loop-backs by ancestry in a depth-first walk from the entry. a back edge that is not
-  // sequential is dropped. a sequential back edge closes its cycle through a goto on the path, so
-  // that goto is dropped instead.
-  const visitOrder: number[] = [];
-  const dropped = new Set<string>();
-  const state = nodes.map(() => 0);
-  const stack: number[] = [];
-  const key = (from: number, to: number) => `${from}:${to}`;
-  const visit = (from: number) => {
-    state[from] = 1;
-    stack.push(from);
-    visitOrder.push(from);
-    for (const to of [...sequential[from], ...candidates[from]]) {
-      if (state[to] === 0) {
-        visit(to);
-      } else if (state[to] === 1) {
-        if (!sequential[from].has(to)) {
-          dropped.add(key(from, to));
-          continue;
-        }
-        for (let i = stack.length - 1; i > stack.indexOf(to); i--) {
-          if (!sequential[stack[i - 1]].has(stack[i])) {
-            dropped.add(key(stack[i - 1], stack[i]));
-            break;
-          }
-        }
+  // an edge leaving a node close to the end is a loop-back when it closes a cycle, so edges are
+  // added from the nodes farthest from the end first. depth-first order from the entry breaks ties.
+  const incomingEdges = nodes.map(() => [] as number[]);
+  candidates.forEach((targets, from) => {
+    for (const to of [...sequential[from], ...targets]) incomingEdges[to].push(from);
+  });
+  const toEnd = nodes.map(() => Infinity);
+  const queue = nodes.flatMap((node, index) => (node.type === 'end' ? [index] : []));
+  queue.forEach((index) => (toEnd[index] = 0));
+  for (let head = 0; head < queue.length; head++) {
+    for (const from of incomingEdges[queue[head]]) {
+      if (toEnd[from] === Infinity) {
+        toEnd[from] = toEnd[queue[head]] + 1;
+        queue.push(from);
       }
     }
-    stack.pop();
-    state[from] = 2;
+  }
+  const preorder: number[] = [];
+  const seenNodes = new Set<number>();
+  const walk = (from: number) => {
+    seenNodes.add(from);
+    preorder.push(from);
+    for (const to of [...sequential[from], ...candidates[from]]) if (!seenNodes.has(to)) walk(to);
   };
-  for (let root = 0; root < nodes.length; root++) if (state[root] === 0) visit(root);
+  for (let root = 0; root < nodes.length; root++) if (!seenNodes.has(root)) walk(root);
+  const visitOrder = [...preorder].sort(
+    (a, b) =>
+      (toEnd[b] === toEnd[a]
+        ? 0
+        : toEnd[b] === Infinity
+          ? 1
+          : toEnd[a] === Infinity
+            ? -1
+            : toEnd[b] - toEnd[a]) || preorder.indexOf(a) - preorder.indexOf(b),
+  );
   for (const source of visitOrder) {
     for (const target of candidates[source]) {
-      if (dropped.has(key(source, target))) continue;
       if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
     }
   }

@@ -5,7 +5,7 @@ import { workflowRows } from '../src/utils/workflowRows.ts';
 function layout(ids: string[], paths: [string, string, string?][]) {
   const nodes: ArazzoNode[] = ids.map((id) => ({
     id,
-    type: 'step',
+    type: id === 'end' ? 'end' : 'step',
     position: { x: 0, y: 0 },
     data: { type: 'step', step: { stepId: id }, isValid: true, workflowId: 'test' },
   }));
@@ -161,6 +161,43 @@ describe('loop-back by ancestry', function () {
       ],
     );
     expect(p.join.rank).to.be.greaterThan(p.A3.rank);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+});
+
+describe('loop-back with explicit gotos on both branches', function () {
+  it('keeps branch-to-join edges when the join loops back into the later branch', function () {
+    const p = layout(
+      ['start', 'fork', 'A', 'B', 'join', 'end'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['join', 'B'],
+        ['join', 'end', 'sequential'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+
+  it('does the same with unequal branch lengths', function () {
+    const p = layout(
+      ['start', 'fork', 'A1', 'A2', 'B', 'join', 'end'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A1'],
+        ['fork', 'B'],
+        ['A1', 'A2', 'sequential'],
+        ['A2', 'join'],
+        ['B', 'join'],
+        ['join', 'B'],
+        ['join', 'end', 'sequential'],
+      ],
+    );
+    expect(p.join.rank).to.be.greaterThan(p.A2.rank);
     expect(p.join.rank).to.be.greaterThan(p.B.rank);
   });
 });
