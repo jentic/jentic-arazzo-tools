@@ -175,6 +175,9 @@ function estimateNodeHeight(node: ArazzoNode): number {
   if (node.type === 'start' || node.type === 'end') {
     return estimateStartEndNodeHeight(node);
   }
+  if (node.type === 'externalWorkflow') {
+    return estimateExternalWorkflowNodeHeight(node);
+  }
 
   // Step nodes - calculate based on content
   const data = node.data as any;
@@ -345,5 +348,25 @@ function estimateStartEndNodeHeight(node: ArazzoNode): number {
     height += Math.min(outputCount * 24, 100);
   }
 
+  return Math.ceil(height * 1.2);
+}
+
+/**
+ * Estimate height for external workflow cards. The summary is not truncated,
+ * so it can wrap onto many lines.
+ */
+function estimateExternalWorkflowNodeHeight(node: ArazzoNode): number {
+  const workflow = (node.data as any)?.workflow;
+  const onClick = (node.data as any)?.onClick;
+  // header (~46px) + body padding (24px) + stats row (~16px)
+  let height = 86;
+  if (workflow?.summary) {
+    // 11px font, 1.4 line height, ~60 chars per line, plus 8px margin
+    height += 8 + Math.ceil(workflow.summary.length / 60) * 16;
+  } else if (workflow?.description) {
+    height += 8 + Math.min(Math.ceil(workflow.description.length / 60), 2) * 16;
+  }
+  // click hint footer
+  if (onClick) height += 32;
   return Math.ceil(height * 1.2);
 }
