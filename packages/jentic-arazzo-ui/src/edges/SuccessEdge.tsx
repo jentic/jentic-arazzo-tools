@@ -70,7 +70,7 @@ export const SuccessEdge: React.FC<EdgeProps<SuccessEdgeData & { labelTrack?: nu
 
   const incoming = edges.filter((edge) => edge.target === target && edge.type === 'success');
   const track = incoming.findIndex((edge) => edge.id === id);
-  if (targetPosition === 'top' && (incoming.length > 1 || !isBackward)) {
+  if (targetPosition === 'top') {
     const gutterX = sourceX + 12 + (12 * (track + 1)) / (incoming.length + 1);
     const gutterY = targetY - 15 - 24 * (data?.labelTrack ?? Math.max(0, track));
     // separate labels vertically and approach the shared handle from distinct points.
