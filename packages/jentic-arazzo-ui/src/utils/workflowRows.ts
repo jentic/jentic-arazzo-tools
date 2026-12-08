@@ -98,10 +98,64 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
             ? -1
             : toEnd[b] - toEnd[a]) || preorder.indexOf(a) - preorder.indexOf(b),
   );
-  for (const source of visitOrder) {
-    for (const target of candidates[source]) {
-      if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
+  // a goto back into a cycle is a loop-back when its target dominates the source, is entered by
+  // sequential flow or is another node's fork branch, whatever the distance to the end. such edges are added last so they are the ones
+  // rejected when they close a cycle.
+  const forks = success.flatMap((targets, fork) =>
+    targets.size > 1 ? [...targets].map((target) => ({ fork, target })) : [],
+  );
+  // a node the entry cannot reach without passing through `gate` is dominated by it.
+  const dominates = (gate: number, node: number) => {
+    if (gate === 0) return true;
+    const visited = new Set<number>([0]);
+    const pending = [0];
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (current === node) return false;
+      for (const next of [...sequential[current], ...candidates[current]]) {
+        if (next !== gate && !visited.has(next)) {
+          visited.add(next);
+          pending.push(next);
+        }
+      }
     }
+    return true;
+  };
+  const hasSequentialEntry = new Set(sequential.flatMap((targets) => [...targets]));
+  const connected = (from: number, to: number) => {
+    const visited = new Set<number>([from]);
+    const pending = [from];
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (current === to) return true;
+      for (const next of [...sequential[current], ...candidates[current]]) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          pending.push(next);
+        }
+      }
+    }
+    return false;
+  };
+  const loopBackScore = (from: number, to: number) => {
+    if (!connected(to, from)) return 0;
+    // a natural loop returns to a node that dominates its source
+    if (dominates(to, from)) return 3;
+    if (hasSequentialEntry.has(to)) return 2;
+    // a fork's own branch edges are forward, so only another node's branch child counts
+    return forks.some((entry) => entry.target === to && entry.fork !== from) ? 1 : 0;
+  };
+  const ordered = visitOrder
+    .flatMap((source) =>
+      [...candidates[source]].map((target) => ({
+        source,
+        target,
+        score: loopBackScore(source, target),
+      })),
+    )
+    .sort((a, b) => a.score - b.score);
+  for (const { source, target } of ordered) {
+    if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
   }
   for (let root = 0; root < nodes.length; root++) {
     if (seen.has(root)) continue;

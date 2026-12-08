@@ -201,3 +201,46 @@ describe('loop-back with explicit gotos on both branches', function () {
     expect(p.join.rank).to.be.greaterThan(p.B.rank);
   });
 });
+
+describe('loop-back with exit shortcuts', function () {
+  it('keeps both branches below the fork when the join loops to it and a branch skips ahead', function () {
+    const p = layout(
+      ['start', 'fork', 'A', 'B', 'last', 'join', 'tail', 'end'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['fork', 'last'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['join', 'fork'],
+        ['join', 'tail', 'sequential'],
+        ['tail', 'last', 'sequential'],
+        ['last', 'end', 'sequential'],
+      ],
+    );
+    expect(p.A.rank).to.be.greaterThan(p.fork.rank);
+    expect(p.B.rank).to.be.greaterThan(p.fork.rank);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+
+  it('keeps the join below its branches when a branch can exit early', function () {
+    const p = layout(
+      ['start', 'fork', 'A', 'B', 'join', 'mid', 'mid2', 'end'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['B', 'end'],
+        ['join', 'B'],
+        ['join', 'mid', 'sequential'],
+        ['mid', 'mid2', 'sequential'],
+        ['mid2', 'end', 'sequential'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+});
