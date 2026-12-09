@@ -243,4 +243,42 @@ describe('loop-back with exit shortcuts', function () {
     expect(p.A.rank).to.equal(p.B.rank);
     expect(p.join.rank).to.be.greaterThan(p.B.rank);
   });
+
+  it('keeps a sequential branch-to-join edge when a branch also reaches a later step', function () {
+    const p = layout(
+      ['fork', 'A', 'B', 'join', 'last', 'end'],
+      [
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join', 'sequential'],
+        ['B', 'join'],
+        ['B', 'last'],
+        ['join', 'B'],
+        ['last', 'end', 'sequential'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+    expect(p.A.lane).to.be.lessThan(p.B.lane);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+
+  it('keeps branch-to-join edges when the fork also targets the join and a tail follows', function () {
+    const p = layout(
+      ['fork', 'A', 'B', 'join', 'tail', 'end'],
+      [
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['fork', 'join'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['B', 'end'],
+        ['join', 'B'],
+        ['join', 'tail', 'sequential'],
+        ['tail', 'end', 'sequential'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+    expect(p.A.lane).to.be.lessThan(p.B.lane);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
 });

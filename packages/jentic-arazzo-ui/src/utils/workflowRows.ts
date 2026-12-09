@@ -137,8 +137,42 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
     }
     return false;
   };
+  // whether `from` can be reached from `start` without passing through `avoid`.
+  const reachesAvoiding = (start: number, from: number, avoid: number) => {
+    const visited = new Set<number>([start, avoid]);
+    const pending = [start];
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (current === from) return true;
+      for (const next of [...sequential[current], ...candidates[current]]) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          pending.push(next);
+        }
+      }
+    }
+    return false;
+  };
+  // an edge from a join back into one of the branches that feed it is the loop-back, even when
+  // the edge from that branch to the join looks like a loop-back by the other measures.
+  const returnsToBranch = (from: number, to: number) =>
+    forks.some(
+      (entry) =>
+        entry.target === to &&
+        entry.fork !== from &&
+        forks.some(
+          (sibling) =>
+            sibling.fork === entry.fork &&
+            sibling.target !== to &&
+            sibling.target !== from &&
+            // a fork's sequential successor is its main flow, so `to` would be a skip over it
+            !sequential[sibling.fork].has(sibling.target) &&
+            reachesAvoiding(sibling.target, from, to),
+        ),
+    );
   const loopBackScore = (from: number, to: number) => {
     if (!connected(to, from)) return 0;
+    if (returnsToBranch(from, to)) return 4;
     // a natural loop returns to a node that dominates its source
     if (dominates(to, from)) return 3;
     if (hasSequentialEntry.has(to)) return 2;
