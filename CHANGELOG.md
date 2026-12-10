@@ -3,6 +3,52 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.0.0-alpha.35](https://github.com/jentic/jentic-arazzo-tools/compare/v1.0.0-alpha.34...v1.0.0-alpha.35) (2026-12-10)
+
+### Bug Fixes
+
+- **ui:** add url field focus ring and visible border ([1a2c1cd](https://github.com/jentic/jentic-arazzo-tools/commit/1a2c1cd5add4c9806d671b9d7db42d0693a68dc8)), closes [#7a8a84](https://github.com/jentic/jentic-arazzo-tools/issues/7a8a84)
+- **ui:** border mermaid note tiles in black instead of blue ([9ac7c49](https://github.com/jentic/jentic-arazzo-tools/commit/9ac7c49063a5e16fd5a4addee7fbb45922090d16))
+- **ui:** cancel stale diagnostic highlight callbacks ([cef0417](https://github.com/jentic/jentic-arazzo-tools/commit/cef0417699fca1427c290f1c0fcc80efb5620b50))
+- **ui:** clear severity when a diagnostic highlight ends ([bcc3c05](https://github.com/jentic/jentic-arazzo-tools/commit/bcc3c05115a6253a150e03f258dac80f6e958dd3))
+- **ui:** color step parameter names in docs dark ([f46eb50](https://github.com/jentic/jentic-arazzo-tools/commit/f46eb506936ae6fd1b736e9cd646255635f3c484))
+- **ui:** darken sequential edges to meet 3:1 graphics contrast ([80506af](https://github.com/jentic/jentic-arazzo-tools/commit/80506af7851a3e8b675c7f6a17bf1933dfd3deff)), closes [#fbfaf9](https://github.com/jentic/jentic-arazzo-tools/issues/fbfaf9)
+- **ui:** encode diagnostic paths with lone surrogates ([59ae695](https://github.com/jentic/jentic-arazzo-tools/commit/59ae695b034a929ea74794b198dc846df9573a74))
+- **ui:** give PATCH pills a distinct orange from PUT ([ed611c0](https://github.com/jentic/jentic-arazzo-tools/commit/ed611c0032239fc396630d98ee59e1bc7f966b41)), closes [#8e5a0](https://github.com/jentic/jentic-arazzo-tools/issues/8e5a0) [#b3450](https://github.com/jentic/jentic-arazzo-tools/issues/b3450)
+- **ui:** give workflow tabs room for long workflow ids ([1cd2b99](https://github.com/jentic/jentic-arazzo-tools/commit/1cd2b99f93977ea6274d1d7e307b6e367507a843))
+- **ui:** guard operation label parsing against non-string refs ([85e405f](https://github.com/jentic/jentic-arazzo-tools/commit/85e405fd889c2501cc4be6b8e4038305bf582227))
+- **ui:** handle Cmd+scroll zoom in unfocused diagrams ([ec6d937](https://github.com/jentic/jentic-arazzo-tools/commit/ec6d937444cd99bea9206ec8da09950e1a9c3754))
+- **ui:** label operationPath steps by their decoded path ([783d04a](https://github.com/jentic/jentic-arazzo-tools/commit/783d04a302b09c8590a4db93ee5e47cec80674a8))
+- **ui:** let nested viewers inherit outer theme overrides ([a678ea9](https://github.com/jentic/jentic-arazzo-tools/commit/a678ea9d8bca5d99c6f20dd9585b5f7ae32bea71))
+- **ui:** lighten pop-up backdrop ([7c03af7](https://github.com/jentic/jentic-arazzo-tools/commit/7c03af77e82ef035c265c496cc373a9dd5bd00e3))
+- **ui:** make the flowchart start label readable ([e6681d8](https://github.com/jentic/jentic-arazzo-tools/commit/e6681d80c26d132070205df9dc07ce812223ac12))
+- **ui:** match diagram step operation label to docs ([c49c40c](https://github.com/jentic/jentic-arazzo-tools/commit/c49c40c329e637bb982b82415ff6e003f2387952))
+- **ui:** match validation colors to existing badges and tags ([db8c675](https://github.com/jentic/jentic-arazzo-tools/commit/db8c675dba2e52b200015fcd2fc95e89b0bdd1c4))
+- **ui:** mount request body dialogs in their owning viewer ([2ce2254](https://github.com/jentic/jentic-arazzo-tools/commit/2ce225494ce4071e332f2ffdb08bb65441caee44))
+- **ui:** move focus to the diagnostic destination ([aa80734](https://github.com/jentic/jentic-arazzo-tools/commit/aa8073449df4a358083211f2359bc77318333910))
+- **ui:** move validation notes onto brand tokens ([b85c8bf](https://github.com/jentic/jentic-arazzo-tools/commit/b85c8bf85963e44abcc302c8ac842ad6ea0cd554))
+- **ui:** raise contrast of orange and success text ([29262be](https://github.com/jentic/jentic-arazzo-tools/commit/29262bec7cd3486d8ee1475d5f2778fe3901755c)), closes [#d48611](https://github.com/jentic/jentic-arazzo-tools/issues/d48611) [#8e5a0](https://github.com/jentic/jentic-arazzo-tools/issues/8e5a0) [#0c8d5](https://github.com/jentic/jentic-arazzo-tools/issues/0c8d5) [#06744](https://github.com/jentic/jentic-arazzo-tools/issues/06744)
+- **ui:** raise contrast of retry badges ([1d7179c](https://github.com/jentic/jentic-arazzo-tools/commit/1d7179c5acdbfcebe5f20d5bfef0c4f9f966dd99)), closes [#bd770](https://github.com/jentic/jentic-arazzo-tools/issues/bd770) [#8e5a0](https://github.com/jentic/jentic-arazzo-tools/issues/8e5a0)
+- **ui:** replace leftover blue with brand colors ([136bacd](https://github.com/jentic/jentic-arazzo-tools/commit/136bacd9370680b2c1efaab6e757b21df0a3c917))
+- **ui:** require diagram focus for the F shortcut ([7b86dab](https://github.com/jentic/jentic-arazzo-tools/commit/7b86dabf5fe140e65de9a27c3c402685bb88d8a1))
+- **ui:** set heading font on drop overlay ([a532bec](https://github.com/jentic/jentic-arazzo-tools/commit/a532bec569d4b033283dfa9eb4b06b7058bb759e))
+- **ui:** show runtime expressions in neutral teal ([a943c47](https://github.com/jentic/jentic-arazzo-tools/commit/a943c47397ff9da64f3370537ff1b05da8d6cd58)), closes [#305256](https://github.com/jentic/jentic-arazzo-tools/issues/305256)
+- **ui:** soften sequence diagram note borders ([704046c](https://github.com/jentic/jentic-arazzo-tools/commit/704046c2a5b3a68e84be4db4722f32990b4bb34c))
+- **ui:** split docs inline code into names and values ([f0f089f](https://github.com/jentic/jentic-arazzo-tools/commit/f0f089f245e48f0874334de6bc757d6dcbd2b8e1))
+- **ui:** style goto pills like the view button ([93441ac](https://github.com/jentic/jentic-arazzo-tools/commit/93441acfcd838d79db286c665eab8d80cb21455a))
+- **ui:** tint selected diagram nodes light green instead of blue ([311a9ff](https://github.com/jentic/jentic-arazzo-tools/commit/311a9ff68fb0a4528fbb987d28097f57837e8109))
+- **ui:** underline the selected workflow tab in black ([8e9f078](https://github.com/jentic/jentic-arazzo-tools/commit/8e9f078fb7adf3acea816a78f0922c46b929b414))
+- **ui:** use darker secondary grey for small text ([6ac3ac6](https://github.com/jentic/jentic-arazzo-tools/commit/6ac3ac625c81fd4b2b08879994a8fa763e86a855)), closes [#5a6b65](https://github.com/jentic/jentic-arazzo-tools/issues/5a6b65)
+
+### Features
+
+- **ui:** add a navigation help dialog to the diagram toolbar ([54a045a](https://github.com/jentic/jentic-arazzo-tools/commit/54a045a6b1987f7afb8c88b259943535bbaf71db))
+- **ui:** add badge and validation highlight theme tokens ([db65926](https://github.com/jentic/jentic-arazzo-tools/commit/db65926ae2b9b14fbdd1076cbb35a4266bd65a16))
+- **ui:** add F keybinding to fit the diagram to view ([3f4f45c](https://github.com/jentic/jentic-arazzo-tools/commit/3f4f45c28f909f4551af432ba765f8672ea37519))
+- **ui:** adopt the Jentic OS light color scheme ([124d60a](https://github.com/jentic/jentic-arazzo-tools/commit/124d60a8507753087907c682a18add20b8ae725e)), closes [#d9e3](https://github.com/jentic/jentic-arazzo-tools/issues/d9e3)
+- **ui:** jump to and highlight validation diagnostics in docs ([1aada54](https://github.com/jentic/jentic-arazzo-tools/commit/1aada548270ffe37a7b9b292f761526252f4ac5d))
+- **ui:** use the Jentic website brand fonts ([c53fc83](https://github.com/jentic/jentic-arazzo-tools/commit/c53fc831e5d0288aba9266d9edb9a004db361d6c))
+
 # [1.0.0-alpha.34](https://github.com/jentic/jentic-arazzo-tools/compare/v1.0.0-alpha.33...v1.0.0-alpha.34) (2026-11-18)
 
 ### Bug Fixes
