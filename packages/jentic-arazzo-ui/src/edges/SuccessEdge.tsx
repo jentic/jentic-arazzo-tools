@@ -1,43 +1,8 @@
 import React, { useState } from 'react';
-import { EdgeProps, getSmoothStepPath, EdgeLabelRenderer, useReactFlow } from 'reactflow';
+import { EdgeProps, getSmoothStepPath, EdgeLabelRenderer, Position, useReactFlow } from 'reactflow';
 import { SuccessEdgeData } from '../types/index';
 import { useArazzoViewer } from '../context/ArazzoViewerContext';
-
-// Generate a path that routes to the right side, with offset based on distance jumped
-function getRightRoutedPath(
-  sourceX: number,
-  sourceY: number,
-  targetX: number,
-  targetY: number,
-  isBackward: boolean,
-  baseOffset: number = 120,
-): { path: string; labelX: number; labelY: number } {
-  const verticalDistance = Math.abs(targetY - sourceY);
-  // Increase offset based on how far we're jumping (more nodes = further right)
-  const dynamicOffset = baseOffset + Math.min(verticalDistance * 0.15, 150);
-  const rightX = Math.max(sourceX, targetX) + dynamicOffset;
-  const radius = 8;
-
-  if (isBackward) {
-    // Source is below target, need to go up
-    const path = `M ${sourceX} ${sourceY}
-      L ${rightX - radius} ${sourceY}
-      Q ${rightX} ${sourceY} ${rightX} ${sourceY - radius}
-      L ${rightX} ${targetY + radius}
-      Q ${rightX} ${targetY} ${rightX - radius} ${targetY}
-      L ${targetX} ${targetY}`;
-    return { path, labelX: rightX, labelY: (sourceY + targetY) / 2 };
-  } else {
-    // Source is above target, going down
-    const path = `M ${sourceX} ${sourceY}
-      L ${rightX - radius} ${sourceY}
-      Q ${rightX} ${sourceY} ${rightX} ${sourceY + radius}
-      L ${rightX} ${targetY - radius}
-      Q ${rightX} ${targetY} ${rightX - radius} ${targetY}
-      L ${targetX} ${targetY}`;
-    return { path, labelX: rightX, labelY: (sourceY + targetY) / 2 };
-  }
-}
+import { externalEntryPath } from './routing';
 
 export const SuccessEdge: React.FC<EdgeProps<SuccessEdgeData & { labelTrack?: number }>> = ({
   id,
@@ -60,8 +25,6 @@ export const SuccessEdge: React.FC<EdgeProps<SuccessEdgeData & { labelTrack?: nu
 
   // Determine if this is a non-sequential jump (goto to non-adjacent node)
   const isBackward = targetY < sourceY;
-  const isLongJump = Math.abs(targetY - sourceY) > 100; // More than ~1 node height
-  const isHorizontal = Math.abs(targetX - sourceX) > 100 && Math.abs(targetY - sourceY) < 50; // Mostly horizontal (external workflow)
 
   // Use custom routing for goto edges that jump multiple nodes
   let edgePath: string;
@@ -99,21 +62,13 @@ export const SuccessEdge: React.FC<EdgeProps<SuccessEdgeData & { labelTrack?: nu
     edgePath = `${departure} V ${gutterY} H ${approachX} V ${targetY - 8} L ${targetX} ${targetY}`;
     labelX = (routeX + approachX) / 2;
     labelY = gutterY;
-  } else if (isHorizontal) {
-    edgePath = `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`;
-    labelX = (sourceX + targetX) / 2;
-    labelY = sourceY - 10;
-  } else if (isLongJump && data?.action.type === 'goto') {
-    const routed = getRightRoutedPath(sourceX, sourceY, targetX, targetY, isBackward);
-    edgePath = routed.path;
-    labelX = routed.labelX;
-    labelY = routed.labelY;
-  } else if (isLongJump && data?.action.type === 'end') {
-    // End edges use a smaller offset since they don't need to avoid nodes
-    const routed = getRightRoutedPath(sourceX, sourceY, targetX, targetY, isBackward, 40);
-    edgePath = routed.path;
-    labelX = routed.labelX;
-    labelY = routed.labelY;
+  } else if (targetPosition === Position.Bottom) {
+    // external workflows beside the lanes are entered from below, clear of sibling cards
+    ({
+      path: edgePath,
+      labelX,
+      labelY,
+    } = externalEntryPath(nodes, source, target, sourceX, sourceY, 'right', targetX, targetY));
   } else {
     // Use default smooth step for short/sequential edges
     [edgePath, labelX, labelY] = getSmoothStepPath({

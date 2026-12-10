@@ -202,20 +202,27 @@ export const DiagramView = forwardRef<DiagramViewRef, DiagramViewProps>(function
     },
   }));
 
-  const left = Math.min(0, ...nodes.map((node) => node.position.x));
-  const bundleMargin = edges.reduce(
-    (max, edge) =>
-      edge.data?.type === 'bundled-success' ? Math.max(max, 120 + edge.data.actionIdx * 40) : max,
-    0,
-  );
+  // bundled edges run in a channel beside every card: success to the right, failure to the left
+  const bundleMargin = (types: string[]) =>
+    edges.reduce(
+      (max, edge) =>
+        edge.data && types.includes(edge.data.type) && 'actionIdx' in edge.data
+          ? Math.max(max, 120 + edge.data.actionIdx * 40)
+          : max,
+      0,
+    );
+  const left =
+    Math.min(0, ...nodes.map((node) => node.position.x)) -
+    bundleMargin(['bundled-failure', 'bundled-retry']);
   const right =
-    Math.max(0, ...nodes.map((node) => node.position.x + (node.width ?? 420))) + bundleMargin;
+    Math.max(0, ...nodes.map((node) => node.position.x + (node.width ?? 420))) +
+    bundleMargin(['bundled-success']);
   const fitWidthZoom = paneWidth / (right - left + 80);
   const start = nodes.find((node) => node.type === 'start') ?? nodes[0];
   const branched =
     start?.type === 'start' && nodes.some((node) => node.position.x !== start.position.x);
 
-  const showOverview = branched && fitWidthZoom < 0.6;
+  const showOverview = branched && paneWidth > 0 && fitWidthZoom < 0.6;
 
   useEffect(() => {
     if (!start || !measured || !reactFlow.viewportInitialized || !paneWidth || !paneHeight) return;
@@ -407,7 +414,18 @@ export const DiagramView = forwardRef<DiagramViewRef, DiagramViewProps>(function
             <Controls onFitView={stopWheelMomentum}>
               <DiagramNavigationHelp isMac={isMac} />
             </Controls>
-            {showOverview && <MiniMap pannable zoomable ariaLabel="Workflow overview" />}
+            {showOverview && (
+              <MiniMap
+                pannable
+                zoomable
+                ariaLabel="Workflow overview"
+                // keep the overview from covering most of a narrow pane
+                style={{
+                  width: Math.min(200, paneWidth * 0.35),
+                  height: Math.min(150, paneHeight * 0.2),
+                }}
+              />
+            )}
           </ReactFlow>
         </ErrorBoundary>
       </div>

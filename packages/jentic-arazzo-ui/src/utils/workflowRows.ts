@@ -6,7 +6,7 @@ interface Placement {
   recovery: boolean;
 }
 
-// rank by execution order. a DFS back edge closes a loop and must not add a row.
+// rank by execution order. an edge that loops back must not add a row.
 export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placement[][] {
   const indexes = new Map(nodes.map((node, index) => [node.id, index]));
   const success = nodes.map(() => new Set<number>());
@@ -41,120 +41,58 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
   const seen = new Set<number>();
   const active = new Set<number>();
   const order: number[] = [];
+  // failure edges between main-flow steps would pull the conditional branches out of line, so
+  // they don't shape the layout. failure edges into or out of recovery steps do.
   const candidates = success.map(
     (targets, source) =>
-      new Set([...targets, ...[...failure[source]].filter((target) => !primary.has(target))]),
+      new Set([
+        ...targets,
+        ...[...failure[source]].filter((target) => !primary.has(source) || !primary.has(target)),
+      ]),
   );
-  // sequential edges always progress forward, so they seed the graph. other edges are added in
-  // depth-first order and any that would close a cycle is the loop-back, whatever the DFS order.
-  const paths = sequential.map((targets) => new Set(targets));
-  const reaches = (from: number, to: number) => {
+  const outgoing = (node: number) => [...sequential[node], ...candidates[node]];
+  // whether `to` can be reached from `from` along `next`, never passing through `avoid`.
+  const search = (
+    from: number,
+    to: (node: number) => boolean,
+    next: (node: number) => Iterable<number>,
+    avoid?: number,
+  ) => {
     const visited = new Set<number>([from]);
+    if (avoid !== undefined) visited.add(avoid);
     const pending = [from];
     while (pending.length) {
       const current = pending.pop()!;
-      if (current === to) return true;
-      for (const next of paths[current]) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          pending.push(next);
+      if (to(current)) return true;
+      for (const node of next(current)) {
+        if (!visited.has(node)) {
+          visited.add(node);
+          pending.push(node);
         }
       }
     }
     return false;
   };
-  // an edge leaving a node close to the end is a loop-back when it closes a cycle, so edges are
-  // added from the nodes farthest from the end first. depth-first order from the entry breaks ties.
-  const incomingEdges = nodes.map(() => [] as number[]);
-  candidates.forEach((targets, from) => {
-    for (const to of [...sequential[from], ...targets]) incomingEdges[to].push(from);
-  });
-  const toEnd = nodes.map(() => Infinity);
-  const queue = nodes.flatMap((node, index) => (node.type === 'end' ? [index] : []));
-  queue.forEach((index) => (toEnd[index] = 0));
-  for (let head = 0; head < queue.length; head++) {
-    for (const from of incomingEdges[queue[head]]) {
-      if (toEnd[from] === Infinity) {
-        toEnd[from] = toEnd[queue[head]] + 1;
-        queue.push(from);
-      }
-    }
-  }
-  const preorder: number[] = [];
-  const seenNodes = new Set<number>();
-  const walk = (from: number) => {
-    seenNodes.add(from);
-    preorder.push(from);
-    for (const to of [...sequential[from], ...candidates[from]]) if (!seenNodes.has(to)) walk(to);
-  };
-  for (let root = 0; root < nodes.length; root++) if (!seenNodes.has(root)) walk(root);
-  const visitOrder = [...preorder].sort(
-    (a, b) =>
-      (toEnd[b] === toEnd[a]
-        ? 0
-        : toEnd[b] === Infinity
-          ? 1
-          : toEnd[a] === Infinity
-            ? -1
-            : toEnd[b] - toEnd[a]) || preorder.indexOf(a) - preorder.indexOf(b),
-  );
-  // a goto back into a cycle is a loop-back when its target dominates the source, is entered by
-  // sequential flow or is another node's fork branch, whatever the distance to the end. such edges are added last so they are the ones
-  // rejected when they close a cycle.
+  const connected = (from: number, to: number) => search(from, (node) => node === to, outgoing);
+
+  // sequential edges always progress forward, so they seed the graph. the other edges are ranked
+  // by how strongly they look like a loop-back and added in that order, skipping any that would
+  // close a cycle. so the edge that is rejected in each cycle is the one most like a loop-back.
+  const paths = sequential.map((targets) => new Set(targets));
+
+  // a node the entry cannot reach without passing through `gate` is dominated by it.
+  const dominates = (gate: number, node: number) =>
+    gate === 0 || !search(0, (current) => current === node, outgoing, gate);
+  // a node is a terminal when the workflow ends there.
+  const terminal = (node: number) => nodes[node].type === 'end' || outgoing(node).length === 0;
+  // a node that cannot reach a terminal without passing through `gate` is post-dominated by it.
+  // a node that cannot reach a terminal at all has no post-dominators.
+  const postDominates = (gate: number, node: number) =>
+    search(node, terminal, outgoing) && !search(node, terminal, outgoing, gate);
   const forks = success.flatMap((targets, fork) =>
     targets.size > 1 ? [...targets].map((target) => ({ fork, target })) : [],
   );
-  // a node the entry cannot reach without passing through `gate` is dominated by it.
-  const dominates = (gate: number, node: number) => {
-    if (gate === 0) return true;
-    const visited = new Set<number>([0]);
-    const pending = [0];
-    while (pending.length) {
-      const current = pending.pop()!;
-      if (current === node) return false;
-      for (const next of [...sequential[current], ...candidates[current]]) {
-        if (next !== gate && !visited.has(next)) {
-          visited.add(next);
-          pending.push(next);
-        }
-      }
-    }
-    return true;
-  };
-  const hasSequentialEntry = new Set(sequential.flatMap((targets) => [...targets]));
-  const connected = (from: number, to: number) => {
-    const visited = new Set<number>([from]);
-    const pending = [from];
-    while (pending.length) {
-      const current = pending.pop()!;
-      if (current === to) return true;
-      for (const next of [...sequential[current], ...candidates[current]]) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          pending.push(next);
-        }
-      }
-    }
-    return false;
-  };
-  // whether `from` can be reached from `start` without passing through `avoid`.
-  const reachesAvoiding = (start: number, from: number, avoid: number) => {
-    const visited = new Set<number>([start, avoid]);
-    const pending = [start];
-    while (pending.length) {
-      const current = pending.pop()!;
-      if (current === from) return true;
-      for (const next of [...sequential[current], ...candidates[current]]) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          pending.push(next);
-        }
-      }
-    }
-    return false;
-  };
-  // an edge from a join back into one of the branches that feed it is the loop-back, even when
-  // the edge from that branch to the join looks like a loop-back by the other measures.
+  // an edge from a join back into one of the branches that feed it is the loop-back.
   const returnsToBranch = (from: number, to: number) =>
     forks.some(
       (entry) =>
@@ -167,27 +105,44 @@ export function workflowRows(nodes: ArazzoNode[], edges: ArazzoEdge[]): Placemen
             sibling.target !== from &&
             // a fork's sequential successor is its main flow, so `to` would be a skip over it
             !sequential[sibling.fork].has(sibling.target) &&
-            reachesAvoiding(sibling.target, from, to),
+            search(sibling.target, (node) => node === from, outgoing, to),
         ),
     );
   const loopBackScore = (from: number, to: number) => {
     if (!connected(to, from)) return 0;
-    if (returnsToBranch(from, to)) return 4;
+    // recovery steps are only entered by failure, so returning to the main flow closes the loop
+    if (!primary.has(from) && primary.has(to)) return 5;
     // a natural loop returns to a node that dominates its source
-    if (dominates(to, from)) return 3;
-    if (hasSequentialEntry.has(to)) return 2;
-    // a fork's own branch edges are forward, so only another node's branch child counts
-    return forks.some((entry) => entry.target === to && entry.fork !== from) ? 1 : 0;
+    if (dominates(to, from)) return 4;
+    if (returnsToBranch(from, to)) return 3;
+    // the mirror of a natural loop: the source lies on every path from the target to the end
+    if (postDominates(from, to)) return 2;
+    return 1;
   };
-  const ordered = visitOrder
+  // depth-first order from the entry breaks remaining ties.
+  const preorder = new Set<number>();
+  const walk = (from: number) => {
+    preorder.add(from);
+    for (const to of outgoing(from)) if (!preorder.has(to)) walk(to);
+  };
+  for (let root = 0; root < nodes.length; root++) if (!preorder.has(root)) walk(root);
+  const ordered = [...preorder]
     .flatMap((source) =>
       [...candidates[source]].map((target) => ({
         source,
         target,
         score: loopBackScore(source, target),
+        // otherwise a goto to an earlier declared step is the loop-back
+        backward: target < source ? 1 : 0,
       })),
     )
-    .sort((a, b) => a.score - b.score);
+    .sort((a, b) => a.score - b.score || a.backward - b.backward);
+  const reaches = (from: number, to: number) =>
+    search(
+      from,
+      (node) => node === to,
+      (node) => paths[node],
+    );
   for (const { source, target } of ordered) {
     if (!paths[source].has(target) && !reaches(target, source)) paths[source].add(target);
   }

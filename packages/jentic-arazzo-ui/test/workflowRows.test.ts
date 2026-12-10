@@ -282,3 +282,161 @@ describe('loop-back with exit shortcuts', function () {
     expect(p.join.rank).to.be.greaterThan(p.B.rank);
   });
 });
+
+describe('loop-back in mixed sequential and goto layouts', function () {
+  it('keeps a goto branch beside the sequential branch when the join loops back into it', function () {
+    const p = layout(
+      ['start', 'fork', 'A', 'join', 'exit', 'B', 'end'],
+      [
+        ['start', 'fork', 'sequential'],
+        ['fork', 'A', 'sequential'],
+        ['A', 'join', 'sequential'],
+        ['join', 'exit', 'sequential'],
+        ['exit', 'end', 'sequential'],
+        ['fork', 'B'],
+        ['B', 'join'],
+        ['join', 'B'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+    expect(p.A.lane).to.be.lessThan(p.B.lane);
+    expect(p.join.rank).to.be.greaterThan(p.B.rank);
+  });
+});
+
+describe('recovery paths that rejoin the main flow', function () {
+  it('ranks the join below a failure path that reaches it with a failure goto', function () {
+    const p = layout(
+      ['fork', 'A', 'B', 'join', 'recover1', 'recover2', 'end'],
+      [
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['join', 'end', 'sequential'],
+        ['A', 'recover1', 'failure'],
+        ['recover1', 'recover2', 'sequential'],
+        ['recover2', 'join', 'failure'],
+      ],
+    );
+    expect(p.recover2.recovery).to.equal(true);
+    expect(p.recover2.rank).to.be.greaterThan(p.recover1.rank);
+    expect(p.join.rank).to.be.greaterThan(p.recover2.rank);
+    expect(p.A.rank).to.equal(p.B.rank);
+  });
+
+  it('keeps a recovery step below the step it retries even when declared first', function () {
+    const p = layout(
+      ['fork', 'recover', 'A', 'B', 'join', 'end'],
+      [
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['join', 'end', 'sequential'],
+        ['A', 'recover', 'failure'],
+        ['recover', 'A', 'retry'],
+      ],
+    );
+    expect(p.recover.rank).to.be.greaterThan(p.A.rank);
+    expect(p.A.rank).to.equal(p.B.rank);
+  });
+
+  it('does not let a failure goto between branches pull them out of line', function () {
+    const p = layout(
+      ['fork', 'A', 'B', 'join', 'end'],
+      [
+        ['fork', 'A'],
+        ['fork', 'B'],
+        ['A', 'join'],
+        ['B', 'join'],
+        ['A', 'B', 'failure'],
+        ['join', 'end', 'sequential'],
+      ],
+    );
+    expect(p.A.rank).to.equal(p.B.rank);
+  });
+});
+
+describe('layout invariants on generated workflows', function () {
+  // small deterministic generator so failures reproduce
+  function random(seed: number) {
+    return () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+  }
+
+  for (let seed = 1; seed <= 300; seed++) {
+    it(`places workflow ${seed} without overlaps or dropped forward edges`, function () {
+      const rand = random(seed);
+      const count = 3 + Math.floor(rand() * 8);
+      const ids = [...Array.from({ length: count }, (_, i) => `s${i}`), 'end'];
+      const paths: [string, string, string?][] = [];
+      const next = (i: number) => ids[i + 1];
+      for (let i = 0; i < count; i++) {
+        const gotos = Math.floor(rand() * 3);
+        for (let g = 0; g < gotos; g++) {
+          const target = Math.floor(rand() * (count + 1));
+          if (target !== i) paths.push([ids[i], ids[target]]);
+        }
+        // a goto without criteria replaces the sequential edge
+        if (!gotos || rand() < 0.6) paths.push([ids[i], next(i), 'sequential']);
+        if (rand() < 0.15) {
+          const target = Math.floor(rand() * count);
+          if (target !== i) paths.push([ids[i], ids[target], rand() < 0.5 ? 'failure' : 'retry']);
+        }
+      }
+      const p = layout(ids, paths);
+
+      expect(Object.keys(p)).to.have.members(ids);
+      const rows = new Map<string, number[]>();
+      for (const { rank, lane, recovery } of Object.values(p)) {
+        const key = `${rank}:${recovery}`;
+        rows.set(key, [...(rows.get(key) ?? []), lane]);
+      }
+      for (const lanes of rows.values()) {
+        lanes.sort((a, b) => a - b);
+        for (let i = 1; i < lanes.length; i++) {
+          expect(lanes[i] - lanes[i - 1]).to.be.greaterThan(0.999);
+        }
+      }
+
+      const branched = ids.some(
+        (id) =>
+          new Set(
+            paths
+              .filter(([s, , t]) => s === id && t !== 'failure' && t !== 'retry')
+              .map(([, t]) => t),
+          ).size > 1,
+      );
+      if (!branched) return;
+      const flow = paths.filter(
+        ([s, t, type]) => s !== t && type !== 'failure' && type !== 'retry',
+      );
+      // an edge may only point up or sideways when it closes a cycle of downward edges.
+      const down = (from: string, to: string): boolean => {
+        const pending = [from];
+        const visited = new Set(pending);
+        while (pending.length) {
+          const current = pending.pop()!;
+          if (current === to) return true;
+          for (const [s, t] of paths) {
+            if (s === current && p[t].rank > p[s].rank && !visited.has(t)) {
+              visited.add(t);
+              pending.push(t);
+            }
+          }
+        }
+        return false;
+      };
+      for (const [source, target, type] of flow) {
+        if (type === 'sequential') {
+          expect(p[target].rank, `${source} -> ${target}`).to.be.greaterThan(p[source].rank);
+        } else if (p[target].rank <= p[source].rank) {
+          expect(down(target, source), `${source} -> ${target} closes no cycle`).to.equal(true);
+        }
+      }
+    });
+  }
+});

@@ -1,13 +1,15 @@
-import React, { useState, useMemo } from 'react';
-import { EdgeProps, EdgeLabelRenderer, internalsSymbol, useReactFlow, useStore } from 'reactflow';
+import React, { useState } from 'react';
+import { EdgeProps, EdgeLabelRenderer, Position, useReactFlow } from 'reactflow';
 import { BundledSuccessEdgeData } from '../types/index';
 import { useArazzoViewer } from '../context/ArazzoViewerContext';
 import { getInheritedSuccessActionYOffset } from '../utils/nodeLayout';
+import { bundleApproachY, useBundleSources } from './useBundleSources';
 
 export const BundledSuccessEdge: React.FC<EdgeProps<BundledSuccessEdgeData>> = ({
   id,
   targetX,
   targetY,
+  targetPosition = Position.Top,
   style = {},
   markerEnd,
   data,
@@ -18,36 +20,12 @@ export const BundledSuccessEdge: React.FC<EdgeProps<BundledSuccessEdgeData>> = (
   const reactFlow = useReactFlow();
   const { nodes, setSelectedNode } = useArazzoViewer();
 
-  const nodeInternals = useStore((state) => state.nodeInternals);
-  const sources = useMemo(
-    () =>
-      (data?.sources ?? []).flatMap((source) => {
-        const node = nodeInternals.get(source.nodeId);
-        if (!node) return [];
-        const handle = node[internalsSymbol]?.handleBounds?.source?.find(
-          (h) => h.id === source.handleId,
-        );
-        const right = node.position.x + (node.width ?? 420);
-        return [
-          {
-            id: source.nodeId,
-            x: handle ? node.position.x + handle.x + handle.width : right,
-            y:
-              node.position.y +
-              (handle ? handle.y + handle.height / 2 : getInheritedSuccessActionYOffset(node)),
-            gutterX: right + 12,
-            // cross the row above the cards so a left sibling can reach the bundle.
-            gutterY: node.position.y - 10,
-          },
-        ];
-      }),
-    [data, nodeInternals],
-  );
+  const sources = useBundleSources(data?.sources, 'right', getInheritedSuccessActionYOffset);
   if (!data || !sources.length) return null;
 
   const bundleLineX =
     Math.max(...nodes.map((n) => n.position.x + (n.width ?? 420))) + 60 + data.actionIdx * 40;
-  const approachY = targetY - 20;
+  const approachY = bundleApproachY(targetY, targetPosition);
   const minY = Math.min(approachY, ...sources.map((s) => s.gutterY));
   const maxY = Math.max(approachY, ...sources.map((s) => s.gutterY));
   // Base color for success edges
