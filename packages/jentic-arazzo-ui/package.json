@@ -53,7 +53,7 @@
     "clean": "rimraf ./dist ./types ./build",
     "typescript:check-types": "tsc --noEmit",
     "typescript:declaration": "tsc -p tsconfig.declaration.json && api-extractor run -l -c ./config/api-extractor/api-extractor.ArazzoUI.json && api-extractor run -l -c ./config/api-extractor/api-extractor.ArazzoUIStandalone.json",
-    "test": "echo 'no tests yet'",
+    "test": "mocha --no-config --node-option experimental-strip-types --node-option no-warnings 'test/**/*.test.ts'",
     "prepack": "copyfiles -u 2 ../../LICENSE . && copyfiles -u 2 ../../NOTICE .",
     "postpack": "rimraf NOTICE LICENSE"
   },

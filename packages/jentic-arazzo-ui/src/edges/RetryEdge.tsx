@@ -1,42 +1,8 @@
 import React, { useState } from 'react';
-import { EdgeProps, getSmoothStepPath, EdgeLabelRenderer } from 'reactflow';
+import { EdgeProps, getSmoothStepPath, EdgeLabelRenderer, Position } from 'reactflow';
 import { RetryEdgeData } from '../types/index';
-
-// Generate a path that routes to the left side, with offset based on distance jumped
-function getLeftRoutedPath(
-  sourceX: number,
-  sourceY: number,
-  targetX: number,
-  targetY: number,
-  isBackward: boolean,
-  baseOffset: number = 120,
-): { path: string; labelX: number; labelY: number } {
-  const verticalDistance = Math.abs(targetY - sourceY);
-  // Increase offset based on how far we're jumping (more nodes = further left)
-  const dynamicOffset = baseOffset + Math.min(verticalDistance * 0.15, 150);
-  const leftX = Math.min(sourceX, targetX) - dynamicOffset;
-  const radius = 8;
-
-  if (isBackward) {
-    // Source is below target, need to go up
-    const path = `M ${sourceX} ${sourceY}
-      L ${leftX + radius} ${sourceY}
-      Q ${leftX} ${sourceY} ${leftX} ${sourceY - radius}
-      L ${leftX} ${targetY + radius}
-      Q ${leftX} ${targetY} ${leftX + radius} ${targetY}
-      L ${targetX} ${targetY}`;
-    return { path, labelX: leftX, labelY: (sourceY + targetY) / 2 };
-  } else {
-    // Source is above target, going down
-    const path = `M ${sourceX} ${sourceY}
-      L ${leftX + radius} ${sourceY}
-      Q ${leftX} ${sourceY} ${leftX} ${sourceY + radius}
-      L ${leftX} ${targetY - radius}
-      Q ${leftX} ${targetY} ${leftX + radius} ${targetY}
-      L ${targetX} ${targetY}`;
-    return { path, labelX: leftX, labelY: (sourceY + targetY) / 2 };
-  }
-}
+import { useArazzoViewer } from '../context/ArazzoViewerContext';
+import { externalEntryPath, getLeftRoutedPath, labelSlot, rowExitY } from './routing';
 
 export const RetryEdge: React.FC<EdgeProps<RetryEdgeData>> = ({
   id,
@@ -50,25 +16,37 @@ export const RetryEdge: React.FC<EdgeProps<RetryEdgeData>> = ({
   markerEnd,
   data,
   selected,
+  source,
+  target,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const { nodes, edges } = useArazzoViewer();
 
   // Retry edges typically go backward (to retry a step), so use custom routing
   const isBackward = targetY < sourceY;
   const isLongJump = Math.abs(targetY - sourceY) > 100;
-  const isHorizontal = Math.abs(targetX - sourceX) > 100 && Math.abs(targetY - sourceY) < 50; // Mostly horizontal (external workflow)
+  // cards in the source row to its left would hide a horizontal exit at the handle's height
+  const exitY =
+    source === target ? undefined : rowExitY(nodes, source, sourceX, sourceY, 'left', isBackward);
 
   let edgePath: string;
   let labelX: number;
   let labelY: number;
 
-  if (isHorizontal) {
-    // Simple straight line for horizontal edges to external workflows
-    edgePath = `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`;
-    labelX = (sourceX + targetX) / 2;
-    labelY = sourceY - 10;
-  } else if (isLongJump) {
-    const routed = getLeftRoutedPath(sourceX, sourceY, targetX, targetY, isBackward);
+  if (targetPosition === Position.Bottom) {
+    // external workflows beside the lanes are entered from below, clear of sibling cards
+    ({
+      path: edgePath,
+      labelX,
+      labelY,
+    } = externalEntryPath(nodes, source, target, sourceX, sourceY, 'left', targetX, targetY));
+  } else if (isLongJump || exitY !== undefined) {
+    const routed = getLeftRoutedPath(sourceX, sourceY, targetX, targetY, isBackward, 120, {
+      exitY,
+      nodes,
+      source,
+      slot: labelSlot(edges, id, source, target),
+    });
     edgePath = routed.path;
     labelX = routed.labelX;
     labelY = routed.labelY;
