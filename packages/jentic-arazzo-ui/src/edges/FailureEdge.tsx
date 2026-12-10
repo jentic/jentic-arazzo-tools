@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { EdgeProps, getSmoothStepPath, EdgeLabelRenderer, Position, useReactFlow } from 'reactflow';
 import { FailureEdgeData } from '../types/index';
 import { useArazzoViewer } from '../context/ArazzoViewerContext';
-import { externalEntryPath, getLeftRoutedPath, rowExitY } from './routing';
+import { externalEntryPath, getLeftRoutedPath, labelSlot, rowExitY } from './routing';
 
 export const FailureEdge: React.FC<EdgeProps<FailureEdgeData>> = ({
   id,
@@ -21,7 +21,7 @@ export const FailureEdge: React.FC<EdgeProps<FailureEdgeData>> = ({
 }) => {
   const [isHovered, setIsHovered] = useState(false);
   const reactFlow = useReactFlow();
-  const { nodes, setSelectedNode } = useArazzoViewer();
+  const { nodes, edges, setSelectedNode } = useArazzoViewer();
 
   // Determine if this is a non-sequential jump
   const isBackward = targetY < sourceY;
@@ -29,7 +29,7 @@ export const FailureEdge: React.FC<EdgeProps<FailureEdgeData>> = ({
   const isGotoOrRetry = data?.action.type === 'goto' || data?.action.type === 'retry';
 
   // cards in the source row to its left would hide a horizontal exit at the handle's height
-  const exitY = rowExitY(nodes, source, target, sourceX, sourceY, 'left', isBackward);
+  const exitY = rowExitY(nodes, source, sourceX, sourceY, 'left', isBackward);
 
   // Use custom routing for goto/retry edges that jump multiple nodes
   let edgePath: string;
@@ -44,33 +44,21 @@ export const FailureEdge: React.FC<EdgeProps<FailureEdgeData>> = ({
       labelY,
     } = externalEntryPath(nodes, source, target, sourceX, sourceY, 'left', targetX, targetY));
   } else if ((isLongJump || exitY !== undefined) && isGotoOrRetry) {
-    const routed = getLeftRoutedPath(
-      sourceX,
-      sourceY,
-      targetX,
-      targetY,
-      isBackward,
-      120,
+    const routed = getLeftRoutedPath(sourceX, sourceY, targetX, targetY, isBackward, 120, {
       exitY,
       nodes,
       source,
-    );
+      slot: labelSlot(edges, id, source, target),
+    });
     edgePath = routed.path;
     labelX = routed.labelX;
     labelY = routed.labelY;
   } else if (isLongJump && data?.action.type === 'end') {
     // End edges use a smaller offset since they don't need to avoid nodes
-    const routed = getLeftRoutedPath(
-      sourceX,
-      sourceY,
-      targetX,
-      targetY,
-      isBackward,
-      40,
-      undefined,
+    const routed = getLeftRoutedPath(sourceX, sourceY, targetX, targetY, isBackward, 40, {
       nodes,
       source,
-    );
+    });
     edgePath = routed.path;
     labelX = routed.labelX;
     labelY = routed.labelY;

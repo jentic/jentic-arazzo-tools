@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { EdgeProps, getSmoothStepPath, EdgeLabelRenderer, Position } from 'reactflow';
 import { RetryEdgeData } from '../types/index';
 import { useArazzoViewer } from '../context/ArazzoViewerContext';
-import { externalEntryPath, getLeftRoutedPath, rowExitY } from './routing';
+import { externalEntryPath, getLeftRoutedPath, labelSlot, rowExitY } from './routing';
 
 export const RetryEdge: React.FC<EdgeProps<RetryEdgeData>> = ({
   id,
@@ -20,16 +20,14 @@ export const RetryEdge: React.FC<EdgeProps<RetryEdgeData>> = ({
   target,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
-  const { nodes } = useArazzoViewer();
+  const { nodes, edges } = useArazzoViewer();
 
   // Retry edges typically go backward (to retry a step), so use custom routing
   const isBackward = targetY < sourceY;
   const isLongJump = Math.abs(targetY - sourceY) > 100;
   // cards in the source row to its left would hide a horizontal exit at the handle's height
   const exitY =
-    source === target
-      ? undefined
-      : rowExitY(nodes, source, target, sourceX, sourceY, 'left', isBackward);
+    source === target ? undefined : rowExitY(nodes, source, sourceX, sourceY, 'left', isBackward);
 
   let edgePath: string;
   let labelX: number;
@@ -43,17 +41,12 @@ export const RetryEdge: React.FC<EdgeProps<RetryEdgeData>> = ({
       labelY,
     } = externalEntryPath(nodes, source, target, sourceX, sourceY, 'left', targetX, targetY));
   } else if (isLongJump || exitY !== undefined) {
-    const routed = getLeftRoutedPath(
-      sourceX,
-      sourceY,
-      targetX,
-      targetY,
-      isBackward,
-      120,
+    const routed = getLeftRoutedPath(sourceX, sourceY, targetX, targetY, isBackward, 120, {
       exitY,
       nodes,
       source,
-    );
+      slot: labelSlot(edges, id, source, target),
+    });
     edgePath = routed.path;
     labelX = routed.labelX;
     labelY = routed.labelY;

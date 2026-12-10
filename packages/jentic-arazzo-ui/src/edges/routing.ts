@@ -18,12 +18,12 @@ function rowEdge(nodes: Node[], node: Node, upward: boolean) {
 
 /**
  * The height at which an edge leaving `source` sideways should cross other lanes, or undefined
- * when no card in the source row lies on that side and a horizontal exit is clear.
+ * when no card in the source row lies on that side and a horizontal exit is clear. The target
+ * counts too: a horizontal exit toward a sibling in the same row would pass through it.
  */
 export function rowExitY(
   nodes: Node[],
   source: string,
-  target: string,
   sourceX: number,
   sourceY: number,
   side: 'left' | 'right',
@@ -32,7 +32,6 @@ export function rowExitY(
   const blocked = nodes.some(
     (node) =>
       node.id !== source &&
-      node.id !== target &&
       node.position.y < sourceY + 4 &&
       node.position.y + height(node) > sourceY - 4 &&
       (side === 'left'
@@ -59,10 +58,45 @@ function clearLeftX(nodes: Node[], ignore: string[], x: number, top: number, bot
   }
 }
 
+interface LeftRouteOptions {
+  // the height at which to cross other lanes, from `rowExitY`
+  exitY?: number;
+  // with nodes, the run beside the lanes moves left until it passes every card
+  nodes?: Node[];
+  source?: string;
+  // this edge's position among the edges sharing its source and target, and their count
+  slot?: [number, number];
+}
+
+/**
+ * The position of an edge among the failure and retry edges that share its source and target,
+ * so their labels can be spread apart.
+ */
+export function labelSlot(
+  edges: Array<{ id: string; source: string; target: string; type?: string }>,
+  id: string,
+  source: string,
+  target: string,
+): [number, number] {
+  const shared = edges.filter(
+    (edge) =>
+      edge.source === source &&
+      edge.target === target &&
+      (edge.type === 'failure' || edge.type === 'retry'),
+  );
+  return [
+    Math.max(
+      0,
+      shared.findIndex((edge) => edge.id === id),
+    ),
+    Math.max(1, shared.length),
+  ];
+}
+
 /**
  * Generate a path that routes to the left side, with offset based on distance jumped, and drops
  * into the target's top handle from above. With `exitY`, the path first steps clear of the
- * source row. With `nodes`, the run beside the lanes moves left until it passes every card.
+ * source row; a target in that row is then reached directly across the gap above it.
  */
 export function getLeftRoutedPath(
   sourceX: number,
@@ -71,9 +105,7 @@ export function getLeftRoutedPath(
   targetY: number,
   isBackward: boolean,
   baseOffset: number = 120,
-  exitY?: number,
-  nodes?: Node[],
-  source?: string,
+  { exitY, nodes, source, slot = [0, 1] }: LeftRouteOptions = {},
 ): RoutedPath {
   const verticalDistance = Math.abs(targetY - sourceY);
   // increase offset based on how far we're jumping (more nodes = further left)
@@ -81,15 +113,27 @@ export function getLeftRoutedPath(
   // cards in a row share their top edge, so approach in the gap above it
   const approachY = targetY - 10;
   const startY = exitY ?? sourceY;
+  const radius = 8;
+
+  if (exitY !== undefined) {
+    // step clear of the source row before crossing other lanes
+    const stepX = sourceX - 12;
+    if (Math.abs(exitY - approachY) <= 12) {
+      // the target shares the source row: cross the gap above it, spreading shared labels out
+      const [index, count] = slot;
+      const path = `M ${sourceX} ${sourceY} H ${stepX} V ${approachY} H ${targetX} V ${targetY}`;
+      const labelX = targetX + ((stepX - targetX) * (index + 1)) / (count + 1);
+      return { path, labelX, labelY: approachY };
+    }
+  }
+
   let leftX = Math.min(sourceX, targetX) - dynamicOffset;
   if (nodes) {
     const [top, bottom] = [Math.min(startY, approachY), Math.max(startY, approachY)];
     leftX = clearLeftX(nodes, source ? [source] : [], leftX, top, bottom);
   }
-  const radius = 8;
 
   if (exitY !== undefined) {
-    // step clear of the source row before crossing other lanes
     const stepX = sourceX - 12;
     const path = `M ${sourceX} ${sourceY} H ${stepX} V ${exitY} H ${leftX} V ${approachY} H ${targetX} V ${targetY}`;
     return { path, labelX: leftX, labelY: (exitY + approachY) / 2 };
