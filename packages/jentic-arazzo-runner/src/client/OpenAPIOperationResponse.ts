@@ -2,7 +2,7 @@
  * The HTTP request an OpenAPI operation was executed with.
  *
  * Populated by the client from the request it actually built and sent, so
- * runtime expressions (`$url`, `$method`, `$request.header.*`, `$request.body`)
+ * runtime expressions (`$url`, `$method`, `$request.*`)
  * can be evaluated against it after execution.
  * @public
  */
@@ -10,6 +10,8 @@ export interface OpenAPIOperationRequestInfo {
   readonly url?: string;
   readonly method?: string;
   readonly headers?: Record<string, string>;
+  readonly path?: Record<string, string>;
+  readonly query?: Record<string, string | string[]>;
   readonly body?: unknown;
 }
 

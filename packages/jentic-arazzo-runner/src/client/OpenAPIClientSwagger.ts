@@ -46,6 +46,34 @@ class OpenAPIClientSwagger extends OpenAPIClient<SwaggerOpenAPIOperationExecuteO
    */
   async execute(options: SwaggerOpenAPIOperationExecuteOptions): Promise<OpenAPIOperationResponse> {
     const { operationId, operationPath, requestInterceptor, ...rest } = options;
+    const paths = (this.#spec.paths ?? {}) as Record<string, Record<string, unknown>>;
+    const pathTemplate = operationPath
+      ? testJSONPointer(operationPath)
+        ? parse(operationPath).tree?.[1]
+        : undefined
+      : Object.entries(paths).find(([, item]) =>
+          Object.values(item ?? {}).some(
+            (operation) =>
+              (operation as { operationId?: string } | null)?.operationId === operationId,
+          ),
+        )?.[0];
+    const pathItem = paths[pathTemplate ?? ''];
+    const operation = operationId
+      ? Object.values(pathItem ?? {}).find(
+          (candidate) =>
+            (candidate as { operationId?: string } | null)?.operationId === operationId,
+        )
+      : pathItem?.[operationPath ? (parse(operationPath).tree?.[2] ?? '') : ''];
+    const pathParameters = pathItem?.parameters;
+    const operationParameters = (operation as { parameters?: unknown } | undefined)?.parameters;
+    const queryNames = new Set(
+      [
+        ...(Array.isArray(pathParameters) ? pathParameters : []),
+        ...(Array.isArray(operationParameters) ? operationParameters : []),
+      ]
+        .filter((parameter) => parameter?.in === 'query')
+        .map((parameter) => parameter.name as string | undefined),
+    );
 
     // capture the request swagger-client builds (its final url, method, headers,
     // and body) so `$url` / `$method` / `$request.*` can be evaluated after
@@ -61,6 +89,42 @@ class OpenAPIClientSwagger extends OpenAPIClient<SwaggerOpenAPIOperationExecuteO
         headers: effective.headers as Record<string, string> | undefined,
         body: effective.body,
       };
+      try {
+        const url = new URL(effective.url as string, 'http://localhost');
+        const query: Record<string, string | string[]> = {};
+        for (const name of queryNames) {
+          if (name === undefined) continue;
+          const values = url.searchParams.getAll(name);
+          if (values.length > 0) query[name] = values.length === 1 ? values[0]! : values;
+        }
+        request = { ...request, query };
+        const templateSegments = pathTemplate?.split('/').filter(Boolean) ?? [];
+        const actualSegments = url.pathname
+          .split('/')
+          .filter(Boolean)
+          .slice(-templateSegments.length);
+        const path: Record<string, string> = {};
+        const pathMatches =
+          templateSegments.length === actualSegments.length &&
+          templateSegments.every((segment, index) => {
+            const names = [...segment.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]!);
+            const pattern = segment
+              .split(/\{[^{}]+\}/)
+              .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+              .join('(.+?)');
+            const match = new RegExp(`^${pattern}$`).exec(
+              decodeURIComponent(actualSegments[index]),
+            );
+            if (match === null) return false;
+            names.forEach((name, position) => {
+              path[name] = match[position + 1];
+            });
+            return true;
+          });
+        request = { ...request, path: pathMatches ? path : {} };
+      } catch {
+        // Metadata capture must not prevent the caller's request from being sent.
+      }
       return effective;
     };
     const request_ = { ...rest, requestInterceptor: captureInterceptor };
