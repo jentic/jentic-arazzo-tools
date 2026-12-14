@@ -21,6 +21,15 @@ import { test as testRuntimeExpression } from '@swaggerexpert/arazzo-runtime-exp
 
 export const linterfunctions: FunctionItem[] = [
   {
+    functionName: 'apilintArazzoIsReusableReference',
+    function: (element: Element): boolean => {
+      // a Reusable Object (`reference: $components...`) is classified as a parameter by the
+      // language service via `referenced-element` metadata; detect it so that Parameter
+      // Object rules can skip it
+      return isObjectElement(element) && (element as ObjectElement).hasKey('reference');
+    },
+  },
+  {
     functionName: 'apilintArazzoRuntimeExpression',
     function: (element: Element): boolean => {
       // Validate that a string element value is a valid Arazzo runtime expression
@@ -156,7 +165,9 @@ export const linterfunctions: FunctionItem[] = [
       const value = toValue(element) as string;
       if (value.length === 0) return true;
       // Basic MIME type validation: type/subtype with optional parameters (e.g. "; charset=utf-8")
-      return /^[a-zA-Z0-9][a-zA-Z0-9!#$&\-^_.+]*\/[a-zA-Z0-9][a-zA-Z0-9!#$&\-^_.+]*(?:\s*;\s*[a-zA-Z0-9!#$&\-^_.+]+=(?:[a-zA-Z0-9!#$&\-^_.+]+|"[^"]*"))*$/.test(value);
+      return /^[a-zA-Z0-9][a-zA-Z0-9!#$&\-^_.+]*\/[a-zA-Z0-9][a-zA-Z0-9!#$&\-^_.+]*(?:\s*;\s*[a-zA-Z0-9!#$&\-^_.+]+=(?:[a-zA-Z0-9!#$&\-^_.+]+|"[^"]*"))*$/.test(
+        value,
+      );
     },
   },
   {

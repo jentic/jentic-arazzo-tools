@@ -46,6 +46,43 @@ describe('validate', function () {
     });
   });
 
+  context(
+    'given step parameter that is a reusable reference to a component parameter',
+    function () {
+      const reusableArazzo = dedent`
+      arazzo: '1.0.1'
+      info:
+        title: My Workflow
+        version: '1.0.0'
+      sourceDescriptions:
+        - name: myApi
+          type: openapi
+          url: https://example.com/openapi.json
+      workflows:
+        - workflowId: myWorkflow
+          steps:
+            - stepId: step1
+              operationId: myApi.getUsers
+              parameters:
+                - reference: $components.parameters.page
+                  value: '1'
+      components:
+        parameters:
+          page:
+            name: page
+            in: query
+            value: '1'
+    `;
+
+      specify('should not apply Parameter Object rules to the reference', async function () {
+        const textDocument = createTextDocument('memory://arazzo.yaml', reusableArazzo);
+        const diagnostics = await validate(textDocument);
+        const errors = diagnostics.filter((d) => d.severity === DiagnosticSeverity.Error);
+        assert.lengthOf(errors, 0);
+      });
+    },
+  );
+
   context('given valid Arazzo document from file', function () {
     specify('should not return errors', async function () {
       const textDocument = createTextDocument('memory://arazzo.yaml', specArazzoFullValid);
