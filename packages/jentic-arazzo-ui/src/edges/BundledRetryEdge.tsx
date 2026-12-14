@@ -1,13 +1,15 @@
-import React, { useState, useMemo } from 'react';
-import { EdgeProps, EdgeLabelRenderer, useReactFlow } from 'reactflow';
+import React, { useState } from 'react';
+import { EdgeProps, EdgeLabelRenderer, Position, useReactFlow } from 'reactflow';
 import { BundledRetryEdgeData } from '../types/index';
 import { useArazzoViewer } from '../context/ArazzoViewerContext';
 import { getInheritedFailureActionYOffset } from '../utils/nodeLayout';
+import { bundleApproachY, useBundleSources } from './useBundleSources';
 
 export const BundledRetryEdge: React.FC<EdgeProps<BundledRetryEdgeData>> = ({
   id,
   targetX,
   targetY,
+  targetPosition = Position.Top,
   style = {},
   markerEnd,
   data,
@@ -18,59 +20,14 @@ export const BundledRetryEdge: React.FC<EdgeProps<BundledRetryEdgeData>> = ({
   const reactFlow = useReactFlow();
   const { nodes, setSelectedNode } = useArazzoViewer();
 
-  // Get positions for all source handles from the DOM
-  // Recalculate whenever nodes change
-  const sourcePositions = useMemo(() => {
-    if (!data?.sources || data.sources.length === 0) return [];
+  const sources = useBundleSources(data?.sources, 'left', getInheritedFailureActionYOffset);
+  if (!data || !sources.length) return null;
 
-    return data.sources
-      .map((src) => {
-        // Query the actual handle element from the DOM
-        const handleSelector = `[data-nodeid="${src.nodeId}"][data-handleid="${src.handleId}"]`;
-        const handleElement = document.querySelector(handleSelector);
-
-        if (!handleElement) {
-          // Fallback: use node position if handle not found
-          const node = nodes.find((n) => n.id === src.nodeId);
-          if (!node?.position) return null;
-          const yOffset = getInheritedFailureActionYOffset(node);
-          return {
-            x: node.position.x,
-            y: node.position.y + yOffset,
-            nodeId: src.nodeId,
-          };
-        }
-
-        // Get the actual screen position of the handle
-        const rect = handleElement.getBoundingClientRect();
-        const flowElement = document.querySelector('.react-flow');
-        if (!flowElement) return null;
-
-        const flowRect = flowElement.getBoundingClientRect();
-        const zoom = reactFlow.getZoom();
-        const { x: viewX, y: viewY } = reactFlow.getViewport();
-
-        // Convert screen coordinates to flow coordinates
-        const x = (rect.left + rect.width / 2 - flowRect.left) / zoom - viewX;
-        const y = (rect.top + rect.height / 2 - flowRect.top) / zoom - viewY;
-
-        return { x, y, nodeId: src.nodeId };
-      })
-      .filter((p) => p !== null) as Array<{ x: number; y: number; nodeId: string }>;
-  }, [data?.sources, nodes, reactFlow]);
-
-  if (!data || sourcePositions.length === 0) return null;
-
-  // Calculate bundle line X position (left of all sources)
-  // Use actionIdx to offset multiple bundled edges horizontally to prevent overlap
-  const minSourceX = Math.min(...sourcePositions.map((p) => p.x));
-  const baseStubLength = 60;
-  const horizontalSpacing = 40; // Space between parallel bundled edges
-  const bundleLineX = minSourceX - (baseStubLength + data.actionIdx * horizontalSpacing);
-
-  // Calculate bundle line Y range (top to bottom of all sources)
-  const minY = Math.min(...sourcePositions.map((p) => p.y));
-  const maxY = Math.max(...sourcePositions.map((p) => p.y));
+  // the bundle line runs left of every card, offset so parallel bundles don't overlap
+  const bundleLineX = Math.min(...nodes.map((n) => n.position.x)) - 60 - data.actionIdx * 40;
+  const approachY = bundleApproachY(targetY, targetPosition);
+  const minY = Math.min(approachY, ...sources.map((s) => s.gutterY));
+  const maxY = Math.max(approachY, ...sources.map((s) => s.gutterY));
 
   // Base color for retry edges (amber)
   const baseColor = 'var(--arazzo-warning)';
@@ -97,40 +54,9 @@ export const BundledRetryEdge: React.FC<EdgeProps<BundledRetryEdgeData>> = ({
     }
   };
 
-  // Create path for main bundled line
-  const isBackward = targetY < minY;
-  const radius = 8;
-  const approachOffset = 20; // Approach target from 20px higher
-
-  let mainPath: string;
-  let labelX: number;
-  let labelY: number;
-
-  if (isBackward) {
-    // Going up - approach from above, curve down to target
-    const approachY = targetY - approachOffset;
-    mainPath = `M ${bundleLineX} ${maxY}
-      L ${bundleLineX} ${minY}
-      L ${bundleLineX} ${approachY + radius}
-      Q ${bundleLineX} ${approachY} ${bundleLineX + radius} ${approachY}
-      L ${targetX - radius} ${approachY}
-      Q ${targetX} ${approachY} ${targetX} ${approachY + radius}
-      L ${targetX} ${targetY}`;
-    labelX = bundleLineX - 15;
-    labelY = (minY + maxY) / 2;
-  } else {
-    // Going down - approach from above, curve down to target
-    const approachY = targetY - approachOffset;
-    mainPath = `M ${bundleLineX} ${minY}
-      L ${bundleLineX} ${maxY}
-      L ${bundleLineX} ${approachY + radius}
-      Q ${bundleLineX} ${approachY} ${bundleLineX + radius} ${approachY}
-      L ${targetX - radius} ${approachY}
-      Q ${targetX} ${approachY} ${targetX} ${approachY + radius}
-      L ${targetX} ${targetY}`;
-    labelX = bundleLineX - 15;
-    labelY = (minY + maxY) / 2;
-  }
+  const mainPath = `M ${bundleLineX} ${minY} V ${maxY} M ${bundleLineX} ${approachY} H ${targetX} V ${targetY}`;
+  const labelX = bundleLineX - 15;
+  const labelY = (minY + maxY) / 2;
 
   return (
     <g
@@ -139,10 +65,10 @@ export const BundledRetryEdge: React.FC<EdgeProps<BundledRetryEdgeData>> = ({
       onClick={handleClick}
     >
       {/* Stub lines from each source to bundle line */}
-      {sourcePositions.map((pos, idx) => (
+      {sources.map((pos) => (
         <path
-          key={`stub-${idx}`}
-          d={`M ${pos.x} ${pos.y} L ${bundleLineX} ${pos.y}`}
+          key={pos.id}
+          d={`M ${pos.x} ${pos.y} H ${pos.gutterX} V ${pos.gutterY} H ${bundleLineX}`}
           fill="none"
           stroke={strokeColor}
           strokeWidth={stubWidth}
