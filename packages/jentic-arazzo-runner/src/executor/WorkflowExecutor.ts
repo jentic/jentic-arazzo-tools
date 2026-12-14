@@ -135,6 +135,7 @@ type Transition =
 class WorkflowExecutor {
   static readonly #DEFAULT_MAX_STEPS = 1000;
   static readonly #DEFAULT_RETRY_LIMIT = 1;
+  static readonly #MAX_TIMER_DELAY_MS = 2147483647;
   static readonly #DEFAULT_SLEEP = (ms: number): Promise<void> =>
     new Promise((resolve) => {
       setTimeout(resolve, ms);
@@ -420,7 +421,7 @@ class WorkflowExecutor {
         // only sleep for a real, positive delay — skip the event-loop yield of
         // sleep(0) for immediate retries, and never hand a custom sleep a
         // zero/negative/NaN value.
-        const delayMs = this.#retryAfterMs(action);
+        const delayMs = this.#retryAfterMs(action, outcome.response.headers);
         if (delayMs > 0) await this.#sleep(delayMs);
         fired = true;
         break;
@@ -450,15 +451,45 @@ class WorkflowExecutor {
   }
 
   /**
-   * The delay before a retry, in milliseconds — the action's `retryAfter`
-   * (seconds) converted. `0` when unset, non-numeric, or not a finite positive
-   * value (a negative or `NaN` `retryAfter` means "no wait", never a bad value
-   * handed to `sleep`).
+   * The response's HTTP Retry-After overrides the action delay when valid.
+   * Clamp to the largest delay accepted by Node timers.
    */
-  #retryAfterMs(action: FailureActionElement): number {
+  #retryAfterMs(action: FailureActionElement, headers: Record<string, string>): number {
+    const header = Object.entries(headers).find(
+      ([name]) => name.toLowerCase() === 'retry-after',
+    )?.[1];
+    if (header !== undefined) {
+      const value = header.trim();
+      if (/^\d+$/.test(value)) {
+        return Math.min(Number(value) * 1000, WorkflowExecutor.#MAX_TIMER_DELAY_MS);
+      }
+      // HTTP-date has three permitted forms: IMF-fixdate, RFC 850, and asctime.
+      if (
+        /^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]{3} [A-Za-z]{3} [ \d]\d \d{2}:\d{2}:\d{2} \d{4})$/.test(
+          value,
+        )
+      ) {
+        const date = Date.parse(value.includes(',') ? value : `${value} GMT`);
+        if (Number.isFinite(date)) {
+          const dayMonth = value.includes(',')
+            ? value.match(/, (\d{2})[ -]([A-Za-z]{3})/)
+            : value.match(/^[A-Za-z]{3} ([A-Za-z]{3}) +(\d{1,2})/);
+          const parsed = new Date(date);
+          const day = Number(dayMonth?.[value.includes(',') ? 1 : 2]);
+          const month = dayMonth?.[value.includes(',') ? 2 : 1];
+          if (parsed.getUTCDate() === day && parsed.toUTCString().slice(8, 11) === month) {
+            return Math.min(Math.max(date - Date.now(), 0), WorkflowExecutor.#MAX_TIMER_DELAY_MS);
+          }
+        }
+      }
+    }
     if (!isNumberElement(action.retryAfter)) return 0;
     const ms = (toValue(action.retryAfter) as number) * 1000;
-    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+    return Number.isNaN(ms) || ms <= 0
+      ? 0
+      : Number.isFinite(ms)
+        ? Math.min(ms, WorkflowExecutor.#MAX_TIMER_DELAY_MS)
+        : ms;
   }
 
   /**

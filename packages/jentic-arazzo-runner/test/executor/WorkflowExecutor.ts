@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assert } from 'chai';
+import sinon from 'sinon';
 
 import {
   DocumentRegistry,
@@ -386,6 +387,108 @@ describe('WorkflowExecutor', function () {
   });
 
   context('retry', function () {
+    specify(
+      'should use each failed response Retry-After before the next attempt',
+      async function () {
+        const { executor, calls, sleeps } = makeExecutor([
+          { ...serviceUnavailableResponse, headers: { 'rEtRy-AfTeR': '7' } },
+          { ...serviceUnavailableResponse, headers: { 'Retry-After': '0' } },
+          okResponse,
+        ]);
+
+        const result = await executor.execute('retryThenSucceed');
+
+        assert.strictEqual(result.status, 'completed');
+        assert.strictEqual(result.steps[0].attempts, 3);
+        assert.strictEqual(calls.length, 3);
+        assert.deepEqual(sleeps, [7000]);
+      },
+    );
+
+    specify('should parse HTTP dates and use zero delay for a past date', async function () {
+      const clock = sinon.useFakeTimers({ now: Date.UTC(2026, 0, 1), toFake: ['Date'] });
+      try {
+        const { executor, sleeps } = makeExecutor([
+          {
+            ...serviceUnavailableResponse,
+            headers: { 'Retry-After': 'Thu, 01 Jan 2026 00:00:07 GMT' },
+          },
+          {
+            ...serviceUnavailableResponse,
+            headers: { 'Retry-After': 'Wed, 31 Dec 2025 23:59:59 GMT' },
+          },
+          okResponse,
+        ]);
+
+        await executor.execute('retryThenSucceed');
+        assert.deepEqual(sleeps, [7000]);
+      } finally {
+        clock.restore();
+      }
+    });
+
+    for (const date of ['Thursday, 01-Jan-26 00:00:07 GMT', 'Thu Jan  1 00:00:07 2026']) {
+      specify(`should parse HTTP date ${date}`, async function () {
+        const clock = sinon.useFakeTimers({ now: Date.UTC(2026, 0, 1), toFake: ['Date'] });
+        try {
+          const { executor, sleeps } = makeExecutor([
+            { ...serviceUnavailableResponse, headers: { 'Retry-After': date } },
+            okResponse,
+          ]);
+
+          await executor.execute('retryThenSucceed');
+          assert.deepEqual(sleeps, [7000]);
+        } finally {
+          clock.restore();
+        }
+      });
+    }
+
+    for (const date of [
+      'Thu, 30 Feb 2026 00:00:07 GMT',
+      'Thursday, 30-Feb-26 00:00:07 GMT',
+      'Thu Feb 30 00:00:07 2026',
+    ]) {
+      specify(
+        `should use the configured delay for an impossible HTTP date ${date}`,
+        async function () {
+          const clock = sinon.useFakeTimers({ now: Date.UTC(2026, 0, 1), toFake: ['Date'] });
+          try {
+            const { executor, sleeps } = makeExecutor([
+              { ...serviceUnavailableResponse, headers: { 'Retry-After': date } },
+              okResponse,
+            ]);
+
+            await executor.execute('retryThenSucceed');
+            assert.deepEqual(sleeps, [2000]);
+          } finally {
+            clock.restore();
+          }
+        },
+      );
+    }
+
+    specify('should use the configured delay for missing or invalid headers', async function () {
+      const { executor, sleeps } = makeExecutor([
+        { ...serviceUnavailableResponse, headers: { 'Retry-After': 'invalid' } },
+        serviceUnavailableResponse,
+        okResponse,
+      ]);
+
+      await executor.execute('retryThenSucceed');
+      assert.deepEqual(sleeps, [2000, 2000]);
+    });
+
+    specify('should cap oversized Retry-After delays to the timer maximum', async function () {
+      const { executor, sleeps } = makeExecutor([
+        { ...serviceUnavailableResponse, headers: { 'Retry-After': '99999999999999999999' } },
+        okResponse,
+      ]);
+
+      await executor.execute('retryThenSucceed');
+      assert.deepEqual(sleeps, [2147483647]);
+    });
+
     specify('should retry a failing step until it succeeds', async function () {
       // fails twice (500), then succeeds (200) — within a retryLimit of 3.
       const { executor, calls, sleeps } = makeExecutor([
