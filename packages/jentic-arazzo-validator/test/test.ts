@@ -65,7 +65,7 @@ describe('validate', function () {
               operationId: myApi.getUsers
               parameters:
                 - reference: $components.parameters.page
-                  value: '1'
+                  value: 1
       components:
         parameters:
           page:
