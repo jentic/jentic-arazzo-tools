@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.0.0-alpha.36](https://github.com/jentic/jentic-arazzo-tools/compare/v1.0.0-alpha.35...v1.0.0-alpha.36) (2026-12-14)
+
+### Bug Fixes
+
+- **ui:** choose loop-back edges by cycle instead of DFS order ([cfe54e0](https://github.com/jentic/jentic-arazzo-tools/commit/cfe54e020eb04a634f16eb35216a8e836e5656e2))
+- **ui:** classify loop-backs by dominance and branch ancestry ([b5227b2](https://github.com/jentic/jentic-arazzo-tools/commit/b5227b2a95568d9bef5daf8db5b8e3bd0277b5a2))
+- **ui:** estimate heights for promoted external workflow nodes ([421d92b](https://github.com/jentic/jentic-arazzo-tools/commit/421d92b36e48f7cd3f4cfcfc7f16573bd23ad261))
+- **ui:** exclude self-loop targets from main node promotion ([9d6ae06](https://github.com/jentic/jentic-arazzo-tools/commit/9d6ae06afafbcc17e35b65ecf43654f159cc4978))
+- **ui:** handle empty lanes in sequential edge routing ([f70088f](https://github.com/jentic/jentic-arazzo-tools/commit/f70088f6c6396be9e9d74cfcfbcb8bb952e793eb))
+- **ui:** include return-path targets in edge collision checks ([6f62235](https://github.com/jentic/jentic-arazzo-tools/commit/6f6223555be85ef26bee17bdd54da7232a1edf8f))
+- **ui:** keep branch-to-join edges when selecting loop-backs ([f2ed740](https://github.com/jentic/jentic-arazzo-tools/commit/f2ed740e427160f79817e3be97dce35a56e6d84a))
+- **ui:** keep left-routed edges out of a sibling target card ([e1999f5](https://github.com/jentic/jentic-arazzo-tools/commit/e1999f5e7c259c42eeecb412e348b2c60c7a62bf))
+- **ui:** preserve branch-to-join edges when scoring loop-backs ([bf599c5](https://github.com/jentic/jentic-arazzo-tools/commit/bf599c50cdd9e6fba9716529f3f5ec173ddfcf15))
+- **ui:** rank loop-backs by dominance and route around branch cards ([1aaaa87](https://github.com/jentic/jentic-arazzo-tools/commit/1aaaa87d24c26834d1dbf94f16286d7cde4bc877))
+- **ui:** route backward edges to top handles around obstacles ([5b84aeb](https://github.com/jentic/jentic-arazzo-tools/commit/5b84aeb734a9e6a5d1c7818f3f66928388075010))
+- **ui:** route failure edges past sibling cards ([2e4ac4f](https://github.com/jentic/jentic-arazzo-tools/commit/2e4ac4f0161b42acfde0f79631d543e5e9f98893))
+- **ui:** route multi-row sequential edges around intervening cards ([92fe9da](https://github.com/jentic/jentic-arazzo-tools/commit/92fe9da22435b88cc9e85512e3aac2ce3935c718))
+- **ui:** select loop-backs by path ancestry ([3cd210e](https://github.com/jentic/jentic-arazzo-tools/commit/3cd210eb69a88eb0adb4258b23c4af7a1b143061))
+- **ui:** select loop-backs by traversal from the entry ([8ba71dc](https://github.com/jentic/jentic-arazzo-tools/commit/8ba71dc03e029b7410361426565519643cd8eb0f))
+
+### Features
+
+- **ui:** show workflow branches side by side ([c1c12e4](https://github.com/jentic/jentic-arazzo-tools/commit/c1c12e4936cb245242c452648503f2c19312f377))
+
 # [1.0.0-alpha.35](https://github.com/jentic/jentic-arazzo-tools/compare/v1.0.0-alpha.34...v1.0.0-alpha.35) (2026-12-10)
 
 ### Bug Fixes
