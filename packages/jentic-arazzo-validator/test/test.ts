@@ -127,9 +127,11 @@ describe('validate', function () {
     specify('should keep Parameter rules for malformed component parameter', async function () {
       const text = doc(['- reference: $components.parameters.page'], ['bad:', '  reference: 123']);
       const diagnostics = await validate(createTextDocument('memory://arazzo.yaml', text), {
-        jsonSchemaValidation: false,
-      } as never);
-      assert.isAbove(errorsOf(diagnostics).length, 0);
+        validationContext: { jsonSchemaValidation: false },
+      });
+      assert.isTrue(
+        diagnostics.some((d) => d.code === ApilintCodes.ARAZZO_PARAMETER_FIELD_NAME_REQUIRED),
+      );
     });
   });
 

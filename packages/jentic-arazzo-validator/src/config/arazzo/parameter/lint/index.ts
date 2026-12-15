@@ -26,7 +26,6 @@ const structuralLints = [
   inTypeLint,
   inEqualsLint,
   valueRequiredLint,
-  valueRuntimeExpressionLint,
   allowedFieldsLint,
 ].map(skipReusableReferences);
 
