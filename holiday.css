@@ -1,0 +1,89 @@
+/* Holiday theme for Arazzo UI: CSS overrides only, no viewer changes. */
+
+/* the html prefix makes these win over the viewer's own font tokens, whatever the load order */
+html .arazzo-ui,
+html .arazzo-ui-standalone {
+  /* surfaces: snow and cream */
+  --arazzo-bg: #fffaf3;
+  --arazzo-bg-secondary: #f7ecdf;
+  --arazzo-card: #fffdf9;
+  --arazzo-card-selected: #fff1ef;
+
+  /* borders: warm parchment */
+  --arazzo-border: #e8d6c3;
+  --arazzo-border-hover: #c9a06b;
+  --arazzo-input-border: #8a6f5a;
+
+  /* text: cocoa brown */
+  --arazzo-fg: #2a1a14;
+  --arazzo-fg-lighter: #5a4338;
+  --arazzo-muted-fg: #6e564a;
+  --arazzo-subtle-fg: #a18c7c;
+  --arazzo-expression-fg: #1f5a3a;
+
+  /* brand: Christmas red */
+  --arazzo-primary: #b3202a;
+  --arazzo-primary-hover: #8f1720;
+  --arazzo-primary-fg: #ffffff;
+  --arazzo-on-accent: #ffffff;
+  --arazzo-on-accent-divider: rgb(255 255 255 / 0.3);
+
+  /* focus and selection */
+  --arazzo-ring: #c8323c;
+  --arazzo-ring-glow: rgb(200 50 60 / 0.25);
+  --arazzo-primary-bg: rgb(179 32 42 / 0.08);
+  --arazzo-selected-bg: #fde3e1;
+  --arazzo-selected-border: #f1b4b0;
+
+  /* status: pine green, gold, holly red, frost blue */
+  --arazzo-success: #1f6b3a;
+  --arazzo-success-hover: #2b8a4d;
+  --arazzo-success-bg: rgb(31 107 58 / 0.08);
+  --arazzo-success-border: rgb(31 107 58 / 0.3);
+  --arazzo-warning: #8a6100;
+  --arazzo-warning-hover: #c99a1e;
+  --arazzo-warning-bg: rgb(201 154 30 / 0.12);
+  --arazzo-warning-border: rgb(201 154 30 / 0.4);
+  --arazzo-danger: #b3202a;
+  --arazzo-danger-hover: #d12f3b;
+  --arazzo-danger-bg: rgb(179 32 42 / 0.06);
+  --arazzo-danger-border: rgb(179 32 42 / 0.3);
+  --arazzo-info: #2f5f86;
+  --arazzo-info-bg: rgb(47 95 134 / 0.08);
+  --arazzo-info-border: rgb(47 95 134 / 0.3);
+
+  /* method badges: one festive color each */
+  --arazzo-badge-get-fg: #1f6b3a;
+  --arazzo-badge-get-bg: rgb(31 107 58 / 0.1);
+  --arazzo-badge-post-fg: #b3202a;
+  --arazzo-badge-post-bg: rgb(179 32 42 / 0.08);
+  --arazzo-badge-put-fg: #8a6100;
+  --arazzo-badge-put-bg: rgb(201 154 30 / 0.14);
+  --arazzo-badge-patch-fg: #176b6b;
+  --arazzo-badge-patch-bg: rgb(23 107 107 / 0.1);
+  --arazzo-badge-delete-fg: #6d1219;
+  --arazzo-badge-delete-bg: rgb(109 18 25 / 0.1);
+
+  /* validation highlights */
+  --arazzo-highlight-info-bg: #dcefe3;
+  --arazzo-highlight-info-ring: #4c9a6a;
+  --arazzo-highlight-error-bg: #fde3e1;
+  --arazzo-highlight-error-ring: #d9534f;
+  --arazzo-highlight-warning-bg: #fff3c4;
+  --arazzo-highlight-warning-ring: #d9a520;
+
+  /* type */
+  --arazzo-font-sans: Georgia, 'Times New Roman', serif;
+  --arazzo-font-heading: Georgia, 'Times New Roman', serif;
+}
+
+/* edge lines and arrowheads use fixed inline colors, so they need !important */
+.arazzo-ui .react-flow__edge path[marker-end] {
+  stroke: #1f6b3a !important;
+}
+
+.arazzo-ui .react-flow__arrowhead polyline,
+.arazzo-ui .react-flow__arrowhead path {
+  fill: #1f6b3a !important;
+  stroke: #1f6b3a !important;
+}
