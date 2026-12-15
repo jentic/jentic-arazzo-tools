@@ -8,6 +8,19 @@ import { isOpenApi3_0Element } from '@speclynx/apidom-ns-openapi-3-0';
 import { DocumentRegistry, ArazzoDocument, OpenAPIDocument } from '../../src/index.ts';
 import InvalidEntryDocumentError from '../../src/errors/InvalidEntryDocumentError.ts';
 import UnmatchedProviderError from '../../src/errors/UnmatchedProviderError.ts';
+import type APIDocument from '../../src/document/APIDocument.ts';
+import type DocumentRegistryProvider from '../../src/registry/providers/DocumentRegistryProvider.ts';
+import { MAX_DOCUMENT_REGISTRY_SIZE } from '../../src/constants.ts';
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(__dirname, '..', 'fixtures', 'petstore-order-workflow.arazzo.yaml');
@@ -62,6 +75,141 @@ describe('DocumentRegistry', function () {
   });
 
   context('acquire', function () {
+    specify('should share a canonical URI acquisition and its document', async function () {
+      const loading = deferred<APIDocument>();
+      const entered = deferred<void>();
+      const document = {} as APIDocument;
+      let calls = 0;
+      const provider: DocumentRegistryProvider = {
+        canProvide: async () => true,
+        provide: async () => {
+          calls += 1;
+          entered.resolve();
+          return loading.promise;
+        },
+      };
+      const registry = new DocumentRegistry({ providers: [provider] });
+      const first = registry.acquire('https://example.test/spec.yaml#first');
+      await entered.promise;
+      const second = registry.acquire('https://example.test/spec.yaml#second');
+      loading.resolve(document);
+
+      const [firstDocument, secondDocument] = await Promise.all([first, second]);
+      assert.strictEqual(calls, 1);
+      assert.strictEqual(firstDocument, secondDocument);
+      assert.strictEqual(firstDocument, document);
+      assert.strictEqual(await registry.acquire('https://example.test/spec.yaml'), document);
+      assert.strictEqual(calls, 1);
+    });
+
+    specify('should load different URIs independently', async function () {
+      const loads = new Map<string, ReturnType<typeof deferred<APIDocument>>>();
+      const bothEntered = deferred<void>();
+      const provider: DocumentRegistryProvider = {
+        canProvide: async () => true,
+        provide: async (uri) => {
+          const loading = deferred<APIDocument>();
+          loads.set(uri, loading);
+          if (loads.size === 2) bothEntered.resolve();
+          return loading.promise;
+        },
+      };
+      const registry = new DocumentRegistry({ providers: [provider] });
+      const first = registry.acquire('https://example.test/first');
+      const second = registry.acquire('https://example.test/second');
+      await bothEntered.promise;
+      const firstDocument = {} as APIDocument;
+      const secondDocument = {} as APIDocument;
+      loads.get('https://example.test/first')!.resolve(firstDocument);
+      loads.get('https://example.test/second')!.resolve(secondDocument);
+
+      assert.strictEqual(await first, firstDocument);
+      assert.strictEqual(await second, secondDocument);
+      assert.strictEqual(loads.size, 2);
+    });
+
+    specify('should propagate a shared failure and allow retry', async function () {
+      const loading = deferred<APIDocument>();
+      const entered = deferred<void>();
+      const failure = new Error('provider failed');
+      const document = {} as APIDocument;
+      let calls = 0;
+      const provider: DocumentRegistryProvider = {
+        canProvide: async () => true,
+        provide: async () => {
+          calls += 1;
+          if (calls === 1) {
+            entered.resolve();
+            return loading.promise;
+          }
+          return document;
+        },
+      };
+      const registry = new DocumentRegistry({ providers: [provider] });
+      const first = registry.acquire('https://example.test/spec');
+      await entered.promise;
+      const second = registry.acquire('https://example.test/spec');
+      loading.reject(failure);
+
+      const results = await Promise.allSettled([first, second]);
+      assert.deepEqual(results, [
+        { status: 'rejected', reason: failure },
+        { status: 'rejected', reason: failure },
+      ]);
+      assert.strictEqual(calls, 1);
+      assert.strictEqual(await registry.acquire('https://example.test/spec'), document);
+      assert.strictEqual(calls, 2);
+    });
+
+    specify('should not recache an acquisition cleared while loading', async function () {
+      const loading = deferred<APIDocument>();
+      const entered = deferred<void>();
+      let calls = 0;
+      const provider: DocumentRegistryProvider = {
+        canProvide: async () => true,
+        provide: async () => {
+          calls += 1;
+          if (calls === 1) {
+            entered.resolve();
+            return loading.promise;
+          }
+          return {} as APIDocument;
+        },
+      };
+      const registry = new DocumentRegistry({ providers: [provider] });
+      const first = registry.acquire('https://example.test/spec');
+      await entered.promise;
+      registry.clear();
+      loading.resolve({} as APIDocument);
+      await first;
+
+      assert.isUndefined(registry.get('https://example.test/spec'));
+      await registry.acquire('https://example.test/spec');
+      assert.strictEqual(calls, 2);
+    });
+
+    specify('should retain LRU eviction for completed documents', async function () {
+      let calls = 0;
+      const provider: DocumentRegistryProvider = {
+        canProvide: async () => true,
+        provide: async () => {
+          calls += 1;
+          return {} as APIDocument;
+        },
+      };
+      const registry = new DocumentRegistry({ providers: [provider] });
+      const uri = (index: number) => `https://example.test/spec-${index}`;
+      for (let index = 0; index < MAX_DOCUMENT_REGISTRY_SIZE; index += 1) {
+        await registry.acquire(uri(index));
+      }
+      const retained = registry.get(uri(0));
+      await registry.acquire(uri(MAX_DOCUMENT_REGISTRY_SIZE));
+
+      assert.strictEqual(registry.get(uri(0)), retained);
+      assert.isUndefined(registry.get(uri(1)));
+      assert.strictEqual(calls, MAX_DOCUMENT_REGISTRY_SIZE + 1);
+    });
+
     specify('should return cached document on second call', async function () {
       const registry = new DocumentRegistry();
       const doc1 = await registry.acquireEntryDocument(fixturePath);
