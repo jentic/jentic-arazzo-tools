@@ -245,7 +245,6 @@ Each rule has a numeric code that appears in [Diagnostic](https://microsoft.gith
 |------|----------|-------------|
 | 9140100 | error | `reference` is required |
 | 9140101 | error | `reference` must be a string |
-| 9140200 | error | `value` must be a string |
 | 15000 | error | only `reference`, `value` allowed (no extensions) |
 
 ## JSON Schema rules

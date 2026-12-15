@@ -46,6 +46,95 @@ describe('validate', function () {
     });
   });
 
+  context(
+    'given step parameter that is a reusable reference to a component parameter',
+    function () {
+      const reusableArazzo = dedent`
+      arazzo: '1.0.1'
+      info:
+        title: My Workflow
+        version: '1.0.0'
+      sourceDescriptions:
+        - name: myApi
+          type: openapi
+          url: https://example.com/openapi.json
+      workflows:
+        - workflowId: myWorkflow
+          steps:
+            - stepId: step1
+              operationId: myApi.getUsers
+              parameters:
+                - reference: $components.parameters.page
+                  value: 1
+      components:
+        parameters:
+          page:
+            name: page
+            in: query
+            value: '1'
+    `;
+
+      specify('should not apply Parameter Object rules to the reference', async function () {
+        const textDocument = createTextDocument('memory://arazzo.yaml', reusableArazzo);
+        const diagnostics = await validate(textDocument);
+        const errors = diagnostics.filter((d) => d.severity === DiagnosticSeverity.Error);
+        assert.lengthOf(errors, 0);
+      });
+    },
+  );
+
+  context('given reusable parameter references and malformed component parameters', function () {
+    const doc = (stepParam: string[], extra: string[]) =>
+      [
+        "arazzo: '1.0.1'",
+        'info:',
+        '  title: My Workflow',
+        "  version: '1.0.0'",
+        'sourceDescriptions:',
+        '  - name: myApi',
+        '    type: openapi',
+        '    url: https://example.com/openapi.json',
+        'workflows:',
+        '  - workflowId: myWorkflow',
+        '    steps:',
+        '      - stepId: step1',
+        '        operationId: myApi.getUsers',
+        '        parameters:',
+        ...stepParam.map((l) => '          ' + l),
+        'components:',
+        '  parameters:',
+        '    page:',
+        '      name: page',
+        '      in: query',
+        "      value: '1'",
+        ...extra.map((l) => '    ' + l),
+      ].join('\n');
+    const errorsOf = (diagnostics: Diagnostic[]) =>
+      diagnostics.filter((d) => d.severity === DiagnosticSeverity.Error);
+
+    specify('should lint runtime expression of a reusable override', async function () {
+      const text = doc(['- reference: $components.parameters.page', '  value: $inputs.'], []);
+      const diagnostics = await validate(createTextDocument('memory://arazzo.yaml', text));
+      assert.isTrue(diagnostics.some((d) => d.code === 9060301));
+    });
+
+    specify('should accept non-string reusable override', async function () {
+      const text = doc(['- reference: $components.parameters.page', '  value: 1'], []);
+      const diagnostics = await validate(createTextDocument('memory://arazzo.yaml', text));
+      assert.lengthOf(errorsOf(diagnostics), 0);
+    });
+
+    specify('should keep Parameter rules for malformed component parameter', async function () {
+      const text = doc(['- reference: $components.parameters.page'], ['bad:', '  reference: 123']);
+      const diagnostics = await validate(createTextDocument('memory://arazzo.yaml', text), {
+        validationContext: { jsonSchemaValidation: false },
+      });
+      assert.isTrue(
+        diagnostics.some((d) => d.code === ApilintCodes.ARAZZO_PARAMETER_FIELD_NAME_REQUIRED),
+      );
+    });
+  });
+
   context('given valid Arazzo document from file', function () {
     specify('should not return errors', async function () {
       const textDocument = createTextDocument('memory://arazzo.yaml', specArazzoFullValid);
