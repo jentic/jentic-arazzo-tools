@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.0.0-alpha.37](https://github.com/jentic/jentic-arazzo-tools/compare/v1.0.0-alpha.36...v1.0.0-alpha.37) (2026-12-15)
+
+### Bug Fixes
+
+- **validator:** allow any value type in Reusable Object ([2c88563](https://github.com/jentic/jentic-arazzo-tools/commit/2c8856336839836e3c8db41ec262c2ca1ec4f5d1))
+- **validator:** detect reusable parameters by element type ([8aed5cb](https://github.com/jentic/jentic-arazzo-tools/commit/8aed5cb86364add1053d520efee42e4f78471f6c))
+- **validator:** register runtime expression lint once ([61c9f9e](https://github.com/jentic/jentic-arazzo-tools/commit/61c9f9ee21ef6783a10b61bbdf37e7fdd4717124))
+- **validator:** skip Parameter rules on reusable parameter references ([01ead0d](https://github.com/jentic/jentic-arazzo-tools/commit/01ead0ddda88d94dd2c41761192ba99747a4d754))
+
 # [1.0.0-alpha.36](https://github.com/jentic/jentic-arazzo-tools/compare/v1.0.0-alpha.35...v1.0.0-alpha.36) (2026-12-14)
 
 ### Bug Fixes
