@@ -21,12 +21,13 @@ import { test as testRuntimeExpression } from '@swaggerexpert/arazzo-runtime-exp
 
 export const linterfunctions: FunctionItem[] = [
   {
-    functionName: 'apilintArazzoIsReusableReference',
+    functionName: 'apilintArazzoIsReusableElement',
     function: (element: Element): boolean => {
-      // a Reusable Object (`reference: $components...`) is classified as a parameter by the
-      // language service via `referenced-element` metadata; detect it so that Parameter
-      // Object rules can skip it
-      return isObjectElement(element) && (element as ObjectElement).hasKey('reference');
+      // a Reusable Object in a `parameters` array is refracted as a `reusable` element (tagged
+      // with `referenced-element` metadata, so Parameter rules also run on it); classify by
+      // element type, not by the `reference` key, so malformed Parameter Objects under
+      // `components.parameters` keep all Parameter rules
+      return element?.element === 'reusable';
     },
   },
   {

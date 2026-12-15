@@ -14,11 +14,12 @@ const skipReusableReferences = (lint: LinterMeta): LinterMeta => ({
   ...lint,
   conditions: [
     ...(lint.conditions ?? []),
-    { function: 'apilintArazzoIsReusableReference', negate: true },
+    { function: 'apilintArazzoIsReusableElement', negate: true },
   ],
 });
 
-const lints = [
+// structural rules only: the runtime expression check still applies to reusable overrides
+const structuralLints = [
   nameRequiredLint,
   nameTypeLint,
   parameterUniqueLint,
@@ -28,5 +29,7 @@ const lints = [
   valueRuntimeExpressionLint,
   allowedFieldsLint,
 ].map(skipReusableReferences);
+
+const lints = [...structuralLints, valueRuntimeExpressionLint];
 
 export default lints;
