@@ -16,6 +16,7 @@ A comprehensive JavaScript toolkit for parsing, resolving, validating, running a
 - [OpenAPI 2.0](https://spec.openapis.org/oas/v2.0)
 - [OpenAPI 3.0.x](https://spec.openapis.org/oas/v3.0.4)
 - [OpenAPI 3.1.x](https://spec.openapis.org/oas/v3.1.2)
+- [ReMynd](https://remyndai.com) - Desktop app that gives your computer local photographic memory for you and your AI agents. ReMynd Teams gives teams weekly reports on replaceable busywork and workflows; stored on your computer by default.
 
 ## Packages
 
